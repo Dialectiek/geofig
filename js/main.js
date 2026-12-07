@@ -1,0 +1,46 @@
+// Composition root: creates the core services, the shared layers and the sources, and wires them together.
+// To add a data source: write js/sources/<key>/index.js (see README.md) and register it below.
+import { createBus } from './core/events.js';
+import { createUI } from './core/ui.js';
+import { createSources } from './core/sources.js';
+import { createNet } from './core/net.js';
+import { createViewer } from './core/viewer.js';
+import { mountSearch } from './core/search.js';
+import { createFilterPanel } from './core/filter/panel.js';
+import { createExportPanel } from './core/export/panel.js';
+import { createBuildingLayer } from './layers/buildings.js';
+import { createCbsSource } from './sources/cbs/index.js';
+import { createBagSource } from './sources/bag/index.js';
+import { createTdbagSource } from './sources/3dbag/index.js';
+
+export async function start() {
+  const Cesium = window.Cesium;
+  const { bus, store } = createBus();
+  const ui = createUI({ bus });
+  const sources = createSources({ ui, bus });
+  const net = createNet(sources);
+  const view = createViewer({ Cesium, ui, bus });
+  const filter = createFilterPanel({ ui });
+  const exporter = createExportPanel({ ui, bus });
+  const ctx = { Cesium, bus, store, ui, sources, net, view, filter, exporter };
+
+  // Shared layers (used by several sources)
+  const buildings = createBuildingLayer(ctx);
+
+  // Sources: one header each in the left panel, in this order.
+  sources.register(createCbsSource(ctx));
+  const bag = sources.register(createBagSource({ ...ctx, buildings }));
+  buildings.mountControls(bag.body);   // building display settings live under the BAG header
+  sources.register(createTdbagSource({ ...ctx, buildings }));
+  // sources.register(createEpOnlineSource({ ...ctx, buildings }));   // e.g. a future attribute provider
+
+  view.mountBasemapControl(ui.left.block('map-block', 'Map'));
+  mountSearch(ctx);                    // on the map, under the source badges
+
+  const started = sources.all().map((s) => Promise.resolve().then(() => s.start?.()).catch((e) => console.error(`[${s.key}] start failed`, e)));
+  await sources.checkAll();
+  sources.startHealthLoop();
+  await Promise.all(started);
+
+  window.geofig = { ...ctx, buildings };   // for debugging in the browser console
+}

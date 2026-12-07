@@ -1,0 +1,76 @@
+// Source registry: one collapsible header per data source in the left panel, with an on/off switch, a health
+// state (checking / online / offline / disabled) and a body the source fills with its own controls.
+//
+// A source is a plain object (see README.md):
+//   { key, title, sub,                       // header texts
+//     check?(): Promise,                     // health check (rejects = offline); run at start and every minute
+//     mount?(body: HTMLElement),             // draw controls into the header body
+//     setEnabled?(enabled: boolean),         // react to the on/off switch (stop requests, hide layers)
+//     start?(): Promise|void }               // called once after all sources are mounted
+import { CONFIG } from './config.js';
+
+export function createSources({ ui, bus }) {
+  const list = [];
+  const states = {};
+  const disabled = new Set();
+
+  function setState(key, st) {
+    if (disabled.has(key) && st !== 'disabled') return;   // a switched-off source stays "disabled"
+    const prev = states[key];
+    if (prev === st) return;
+    states[key] = st;
+    const box = document.getElementById(`src-${key}`);
+    if (box) {
+      box.classList.toggle('online', st === 'online');
+      box.classList.toggle('offline', st === 'offline');
+      box.classList.toggle('disabled', st === 'disabled');
+      box.querySelector('.src-state').textContent = st === 'checking' ? 'checking…' : st;
+      box.title = st === 'offline' ? 'This source cannot be reached right now; it is re-checked every minute.' : '';
+    }
+    bus.emit('source:state', { key, state: st, prev });
+  }
+
+  async function check(src) {
+    if (disabled.has(src.key) || !src.check) { if (!src.check && !disabled.has(src.key)) setState(src.key, 'online'); return; }
+    try { await src.check(); setState(src.key, 'online'); } catch (e) { setState(src.key, 'offline'); }
+  }
+
+  function register(src) {
+    list.push(src);
+    ui.left.sources.insertAdjacentHTML('beforeend', `
+      <div class="src" id="src-${src.key}">
+        <div class="src-headrow">
+          <button class="src-head" type="button" aria-expanded="true">
+            <span class="src-dot"></span><span class="src-title">${src.title}</span><span class="src-sub">${src.sub || ''}</span><span class="src-state">checking…</span>
+          </button>
+          <label class="src-switch" title="Use this source (off = no requests, layer hidden)"><input type="checkbox" checked aria-label="Use ${src.title}"><span></span></label>
+        </div>
+        <div class="src-body"></div>
+      </div>`);
+    const box = document.getElementById(`src-${src.key}`);
+    const head = box.querySelector('.src-head');
+    head.addEventListener('click', () => { box.classList.toggle('collapsed'); head.setAttribute('aria-expanded', String(!box.classList.contains('collapsed'))); });
+    box.querySelector('.src-switch input').addEventListener('change', async (e) => {
+      const on = e.target.checked;
+      if (on) { disabled.delete(src.key); setState(src.key, 'checking'); } else { disabled.add(src.key); setState(src.key, 'disabled'); }
+      src.setEnabled?.(on);
+      bus.emit('source:toggled', { key: src.key, enabled: on });
+      if (on) await check(src);
+    });
+    src.body = box.querySelector('.src-body');
+    setState(src.key, 'checking');
+    src.mount?.(src.body);
+    return src;
+  }
+
+  return {
+    register,
+    get: (key) => list.find((s) => s.key === key),
+    all: () => list.slice(),
+    isEnabled: (key) => !disabled.has(key),
+    state: (key) => states[key],
+    setState,
+    async checkAll() { for (const s of list) await check(s); },
+    startHealthLoop() { setInterval(() => { for (const s of list) check(s); }, CONFIG.HEALTH_INTERVAL); },
+  };
+}

@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>About Geofig NL - open geodata of the Netherlands</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=2">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/favicon-192.png?v=2">
+  <link rel="icon" href="favicon.ico?v=2" sizes="16x16 32x32 48x48">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <style>
+    /* Goudy Bookletter 1911 (SIL OFL 1.1, assets/fonts/), close to the Geofig wordmark */
+    @font-face { font-family: "Goudy Bookletter 1911"; font-style: normal; font-weight: 400; font-display: swap;
+      src: url("assets/fonts/goudy-bookletter-1911-latin-400-normal.woff2") format("woff2"), url("assets/fonts/goudy-bookletter-1911-latin-400-normal.woff") format("woff"); }
+    :root {
+      --fig-purple: #5b2149; --fig-red: #8b1e3f;
+      --text: #191919; --text-2: #666; --border: #e2e2de; --surface: #fff; --surface-2: #f6f6f4;
+      --serif: "Goudy Bookletter 1911", Georgia, "Times New Roman", serif;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 16px; color: var(--text);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--surface-2); line-height: 1.6; }
+    a { color: var(--fig-red); } a:hover { color: var(--fig-purple); }
+    /* top strip: a line of slashes coloured with the Fig spectrum (left to right), cut off at the window edge */
+    .bar { overflow: hidden; white-space: nowrap; user-select: none; padding-top: 2px;
+      font: 700 15px/1.1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: -1px;
+      background: linear-gradient(90deg, #220433, #560553, #882359, #b54648, #d67047, #e9a35e, #f5d297);
+      -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
+    header, main, footer { max-width: 760px; margin: 0 auto; padding: 0 20px; }
+    header { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding-top: 28px; padding-bottom: 8px; flex-wrap: wrap; }
+    .brand { display: flex; align-items: flex-end; gap: 8px; margin: 0; line-height: 1; }
+    .brand img { height: 64px; width: auto; display: block; }
+    .brand span { font-family: Georgia, "Times New Roman", serif; font-size: 26px; font-weight: 700; padding-bottom: 12px; }   /* same as the dashboard header */
+    .back { display: inline-block; background: var(--fig-purple); color: #fff; text-decoration: none; font-weight: 600; padding: 8px 16px; border-radius: 6px; }
+    .back:hover { background: var(--fig-red); color: #fff; }
+    .lead { font-size: 19px; margin: 8px 0 24px; }
+    section { padding: 22px 0 10px; border-top: 1px solid var(--border); }
+    h2 { font-family: var(--serif); font-weight: 400; font-size: 30px; line-height: 1.15; color: var(--fig-purple); margin: 0 0 8px; }
+    h3 { font-family: var(--serif); font-weight: 400; font-size: 22px; color: var(--fig-red); margin: 20px 0 4px; }
+    p, li { margin: 6px 0; }
+    ul, ol { padding-left: 22px; }
+    .tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 2px; padding: 0; list-style: none; }
+    .tags li { margin: 0; background: #f6ecf1; color: var(--fig-purple); border-radius: 999px; padding: 2px 10px; font-size: 13px; font-weight: 600; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13.5px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; }
+    pre { background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; overflow-x: auto; margin: 6px 0 10px; }
+    pre code { background: none; border: 0; padding: 0; }
+    .ex { color: var(--text-2); font-size: 14px; margin-top: -4px; }
+    .cite { border-left: 3px solid var(--fig-red); padding: 2px 0 2px 12px; }
+    .swatch { display: inline-block; width: 12px; height: 12px; border: 1px solid #999; border-radius: 2px; vertical-align: -1px; margin-right: 4px; }
+    table { border-collapse: collapse; width: 100%; font-size: 14px; margin: 6px 0; }
+    td, th { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--text-2); font-weight: 600; }
+    footer { color: var(--text-2); font-size: 13px; padding-bottom: 32px; text-align: center; }
+    /* GEOFIG fig: an SVG with every letter on a fixed character grid (so it keeps its shape), coloured with a radial Fig gradient */
+    .fig-art { display: block; width: min(340px, 78vw); height: auto; margin: 28px auto 6px; }
+  </style>
+</head>
+<body>
+  <div class="bar" aria-hidden="true">////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////</div>
+  <header>
+    <h1 class="brand"><img src="assets/geofig-logo.png" alt="Geofig"><span>v0.1</span></h1>
+    <a class="back" href="index.html">Open the map</a>
+  </header>
+
+  <main>
+    <p class="lead">Geofig is an open source interface that visualises official open datasets of the Netherlands. Free to use for all your geospatial figure needs.</p>
+
+    <section>
+      <h2>What Geofig is</h2>
+      <p>Geofig puts official Dutch open data on one 3D map: statistics per postcode from CBS, building data from the BAG and 3D building models from 3DBAG. You can colour the map by any indicator, compare years, build your own filters (for example "more than 300 residents and over 20% rented homes") and export exactly the areas and buildings you selected.</p>
+      <ul class="tags">
+        <li>Open source, and it will stay that way</li>
+        <li>Hosts no data</li>
+        <li>Only visualises and filters</li>
+        <li>Free to use</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Open source, and it hosts nothing</h2>
+      <p>Geofig is open source and will remain open source.</p>
+      <p>It hosts no data. Everything you see is requested live, straight from the public services of the data owners (PDOK, 3DBAG, OpenStreetMap), and processed in your own browser. Geofig only visualises and filters: there are no accounts, nothing is uploaded, and exports are created on your own computer.</p>
+    </section>
+
+    <section>
+      <h2>Why it exists</h2>
+      <p>The data is open, but using it together is hard. CBS shows its figures per municipality and neighbourhood, the PDOK viewer shows single layers, and combining postcode statistics with building data normally means downloading files and working in GIS software. As far as we know, there is no other dashboard or site that brings these sources together in a usable way: on one map, for several years, with your own filters and an export of the result.</p>
+    </section>
+
+    <section>
+      <h2>A side project</h2>
+      <p>Geofig is a passion project, built in spare time. It will keep being updated, but slowly, because time is limited.</p>
+      <p><b>Next source: EP-Online</b> (energy labels per building).</p>
+    </section>
+
+    <section>
+      <h2>How to use it</h2>
+
+      <h3>Navigating</h3>
+      <ul>
+        <li><b>Move:</b> drag with the left mouse button. <b>Zoom:</b> scroll, or drag with the right mouse button. <b>Tilt and rotate:</b> drag with the middle mouse button, or hold Ctrl and drag.</li>
+        <li><b>Search:</b> type a postcode, place or municipality in the box at the top left of the map and press Go.</li>
+        <li><b>Reset view:</b> the button next to the globe icon (top right of the map) brings the whole Netherlands back into view. The globe icon switches between 3D, 2D and a flat 2.5D view.</li>
+        <li><b>Levels:</b> zoomed out you see PC4 areas (4-digit postcodes); below about 9 km camera height the map switches to PC6 (full postcodes). The badge at the top left tells you which one is on screen. Buildings appear only at PC6 level, to keep the map light.</li>
+        <li><b>Sources:</b> each source in the left panel (CBS, BAG, 3DBAG) has a switch. Switched off, it makes no requests at all. A gray title means the source is offline or switched off.</li>
+        <li><b>Details:</b> click an area or a building. Its values appear in the <i>Selected</i> tab of the right panel (open it with the button at the top right if it is closed).</li>
+      </ul>
+
+      <h3>Visualisations</h3>
+      <ul>
+        <li><b>Data year and indicator:</b> under the CBS header. Years that CBS has not published yet are drawn in gray.</li>
+        <li><b>Classification:</b> quantiles (7 classes with equal counts), equal intervals, or a continuous scale.</li>
+        <li><b>Spectrum:</b> Fig (default), Fig colour-blind safe, Magma, Viridis and others. You can reverse it, and lock the scale so the colours stay the same while you move around or change years.</li>
+        <li><b>View:</b> flat polygons, extruded polygons, or hexagon bars, where the height shows the value. <i>Max height</i> sets how tall the highest value is drawn.</li>
+        <li><b>Legend and distribution:</b> the cards at the bottom of the map show the colour classes and a histogram of the values in view. Both can be collapsed.</li>
+        <li><b>Special colours:</b>
+          <span class="swatch" style="background:#fff"></span>white = suppressed by CBS for privacy,
+          <span class="swatch" style="background:#a3a3a3"></span>gray = filled in later by CBS,
+          no fill = not published at this level.</li>
+        <li><b>Buildings:</b> under the BAG header you choose what colours the buildings (construction year, use, floor area, roof height and more), and can show only buildings built up to a certain year. Under 3DBAG you choose the level of detail (LoD 1.2, 1.3 or 2.2). Buildings are snapped to the map automatically; use <i>Snap again to this view</i> if they look off.</li>
+      </ul>
+
+      <h3>Creating filters</h3>
+      <p>Open the <i>Filter</i> tab in the right panel. Non-matching areas are dimmed (or hidden, if you choose that), and the counts update as you go.</p>
+      <p><b>Builder.</b> Click <i>+ Add a feature range</i>, pick a feature and drag the two handles over its histogram. Add more ranges with <i>+ AND</i> or <i>+ OR</i>. Each card has a <b>% / 123</b> toggle: <b>%</b> selects by rank among the loaded areas, <b>123</b> by actual values.</p>
+      <p class="ex">Examples: <i>Residents</i> 123 from 300 · AND · <i>Rented (%)</i> 123 from 20. Or: <i>Gas use per dwelling</i> % from 90 (the 10% highest gas users in view).</p>
+      <p><b>Expression.</b> Type a filter as text. Field names autocomplete as you type (↑ ↓, Enter or Tab).</p>
+      <pre><code>aantal_inwoners &gt; 300 AND percentage_huurwoningen &gt; 20</code></pre>
+      <p class="ex">More than 300 residents and over 20% rented dwellings.</p>
+      <pre><code>(pct_65plus &gt;= 25 OR pct_single &gt;= 50) AND gemiddelde_woz_waarde_woning &lt; 300</code></pre>
+      <p class="ex">Many older or single-person households, with an average WOZ value below €300,000.</p>
+      <pre><code>postcode6 ~ "^18[0-2]" AND NOT gemiddeld_gasverbruik_woning &lt; 1000</code></pre>
+      <p class="ex">Postcodes starting with 180, 181 or 182 (a regular expression), excluding those using less than 1,000 m³ of gas.</p>
+      <table>
+        <tr><th>Write</th><th>Means</th></tr>
+        <tr><td><code>&gt; &gt;= &lt; &lt;= = !=</code></td><td>compare numbers (for text, <code>=</code> and <code>!=</code> ignore case)</td></tr>
+        <tr><td><code>~</code> &nbsp; <code>!~</code></td><td>text matches / does not match a regular expression</td></tr>
+        <tr><td><code>AND OR NOT ( )</code></td><td>combine conditions; without brackets AND goes before OR</td></tr>
+      </table>
+      <p>A missing or suppressed value makes a comparison false. <i>→ Expression</i> turns a Builder filter into text, so you can refine it further.</p>
+
+      <h3>Exporting</h3>
+      <ol>
+        <li>Open the <i>Export</i> tab and choose <b>GeoJSON</b> or <b>CSV</b>.</li>
+        <li>For CBS areas, choose the <b>area</b>: what is in view, one <b>municipality</b> (PC6 or PC4), or the whole Netherlands (PC4 or PC6).</li>
+        <li>Choose the <b>attributes</b>: the computed indicators, only the map indicator plus your filter fields, or everything including the raw CBS fields.</li>
+        <li>Choose the <b>geometry</b>: none (postcode and values only, the default), a centroid point, or the postcode polygon.</li>
+        <li>Press <b>Export</b>. Your active filter applies, so only matching areas are written.</li>
+      </ol>
+      <p>Buildings can be exported too when you are zoomed in to PC6 level: one row per building with its BAG id and its BAG and 3DBAG values (no geometry).</p>
+      <p class="ex">Example: filter <code>aantal_inwoners &gt; 300 AND pct_benefits &gt;= 10</code>, choose Municipality · PC6 · Alkmaar, attributes "map indicator + filter fields", geometry none, and you get a small table of exactly those postcodes in Alkmaar.</p>
+      <p>Exporting the whole country or with polygons can produce very large files; the export card warns you, and files above 200 MB are refused. Add a filter, pick fewer attributes or export a smaller area.</p>
+    </section>
+
+    <section>
+      <h2>How to cite</h2>
+      <p>If you use Geofig, its figures or its exports in a report, paper or presentation, please cite it as:</p>
+      <p class="cite">Despoina Kassandra Georgiadi (2026). <i>Geofig NL</i> (version 0.1): an open source interface for visualising official open datasets of the Netherlands. Available at: URL (accessed: date).</p>
+      <pre><code>@software{geofig_nl_2026,
+  author  = {Despoina Kassandra Georgiadi},
+  title   = {Geofig NL: an open source interface for visualising
+             official open datasets of the Netherlands},
+  version = {0.1},
+  year    = {2026},
+  url     = {URL},
+  note    = {Accessed: date}
+}</code></pre>
+      <p>Please also credit the data itself, as listed below. For postcode figures CBS asks you to credit both CBS and Esri Nederland.</p>
+    </section>
+
+    <section>
+      <h2>Data and credits</h2>
+      <ul>
+        <li>Postcode statistics: CBS Kerncijfers per postcode, via the PDOK OGC API (CC BY 4.0). Postcode areas: CBS and Esri Nederland.</li>
+        <li>Municipal boundaries: CBS Gebiedsindelingen, via PDOK.</li>
+        <li>Buildings: BAG (Kadaster), via PDOK.</li>
+        <li>3D buildings: 3DBAG (3D geoinformation group, TU Delft).</li>
+        <li>Background maps: OpenStreetMap contributors, and PDOK BRT Achtergrondkaart.</li>
+        <li>3D map: CesiumJS.</li>
+      </ul>
+      <p>CBS counts are rounded and recent years are completed over time, so derived percentages are approximate.</p>
+    </section>
+  </main>
+
+  <footer>
+    <svg class="fig-art" viewBox="0 0 388 488" role="img" aria-label="A fig drawn with the letters GEOFIG">
+    <defs>
+      <!-- radial version of the Fig spectrum; the palest step is left out (unreadable on this background) -->
+      <radialGradient id="fig-radial" gradientUnits="userSpaceOnUse" cx="194" cy="282.4" r="303">
+        <stop offset="0" stop-color="#e9a35e"/><stop offset=".16" stop-color="#d67047"/><stop offset=".32" stop-color="#b54648"/>
+        <stop offset=".5" stop-color="#882359"/><stop offset=".7" stop-color="#560553"/><stop offset=".92" stop-color="#220433"/>
+      </radialGradient>
+    </defs>
+    <g fill="url(#fig-radial)" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" font-weight="700" text-anchor="middle">
+      <text x="169 179 189 199" y="19">GEOF</text>
+      <text x="179 189 199" y="39">GEO</text>
+      <text x="179 189 199 209" y="59">GEOF</text>
+      <text x="179 189 199 209" y="79">GEOF</text>
+      <text x="169 179 189 199 209" y="99">GEOFI</text>
+      <text x="159 169 179 189 199 209 219 229" y="119">GEOFIGGE</text>
+      <text x="149 159 169 199 209 219 229 239" y="139">GEOGEOFI</text>
+      <text x="129 139 149 209 219 229 239 249 259" y="159">GEOGEOFIG</text>
+      <text x="119 129 139 229 239 249 259 269" y="179">GEOGEOFI</text>
+      <text x="109 119 129 249 259 269 279 289 299 309" y="199">GEOGEOFIGG</text>
+      <text x="89 99 109 119 269 279 289 299 309 319 329" y="219">GEOFGEOFIGG</text>
+      <text x="59 69 79 89 99 179 189 289 299 309 319 329 339" y="239">GEOFIGEGEOFIG</text>
+      <text x="49 59 69 79 89 179 189 249 259 309 319 329 339 349" y="259">GEOFIGEGEGEOFI</text>
+      <text x="29 39 49 59 69 79 179 189 199 229 239 249 329 339 349 359" y="279">GEOFIGGEOGEOGEOF</text>
+      <text x="19 29 39 49 59 69 119 129 139 149 159 169 189 199 209 219 229 329 339 349 359 369" y="299">GEOFIGGEOFIGGEOFIGEOFI</text>
+      <text x="19 29 39 49 59 159 169 179 189 199 209 219 229 329 339 349 359 369" y="319">GEOFIGEOFIGGEGEOFI</text>
+      <text x="9 19 29 39 49 59 169 179 189 199 209 219 229 239 249 259 269 329 339 349 359 369 379" y="339">GEOFIGGEOFIGGEOFIGEOFIG</text>
+      <text x="19 29 39 49 59 149 159 169 179 199 209 219 329 339 349 359 369 379" y="359">GEOFIGEOFGEOGEOFIG</text>
+      <text x="19 29 39 49 59 69 139 149 209 219 319 329 339 349 359 369 379" y="379">GEOFIGGEGEGEOFIGG</text>
+      <text x="29 39 49 59 69 209 219 309 319 329 339 349 359" y="399">GEOFIGEGEOFIG</text>
+      <text x="49 59 69 79 89 299 309 319 329 339" y="419">GEOFIGEOFI</text>
+      <text x="69 79 89 99 109 119 129 139 149 249 259 269 279 289 299 309 319" y="439">GEOFIGGEOGEOFIGGE</text>
+      <text x="89 99 109 119 129 139 149 159 169 179 209 219 229 239 249 259 269 279 289 299 309" y="459">GEOFIGGEOFGEOFIGGEOFI</text>
+      <text x="119 129 139 149 159 169 179 189 209 219 229" y="479">GEOFIGGEGEO</text>
+    </g>
+  </svg>
+    <p>Geofig NL v0.1 · open source · <a href="index.html">Back to the map</a></p>
+  </footer>
+</body>
+</html>

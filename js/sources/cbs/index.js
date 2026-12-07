@@ -1,0 +1,518 @@
+// CBS source: PC6 / PC4 statistics from the PDOK OGC API, drawn as coloured (optionally extruded) areas.
+//
+// Plugs into the core through the generic slots only:
+//   source header      year switch, indicator, spectrum & display settings (moved from index.html)
+//   ui.legend          section 'cbs'          ui.distribution   section 'cbs' (+ card count)
+//   ui.details         owner 'cbs'            ui.mapOverlay     level badge
+//   filter             target 'cbs'           view.addPicker    areas (priority 0)
+//   exporter           'cbs' (Export tab)
+//   store 'year'       the reference year for other layers (building year cut-off)
+import { CONFIG } from '../../core/config.js';
+import { NUM_FMT, debounce } from '../../core/util.js';
+import { PALETTES, PALETTE_LABELS, buildScale } from '../../core/palettes.js';
+import { featureMeta, polygonsOf, bboxIntersects } from '../../core/geo.js';
+import { CBS, STATUS, PENDING_BW, createLevels, levelForHeight } from './config.js';
+import { createYears } from './years.js';
+import { codeStatus, INDICATORS, I, RAW_GROUP, SKIP_RAW, indicatorByKey } from './indicators.js';
+import { createAreaPrimitives } from './areas.js';
+import { legendHtml, distributionHtml, detailHtml, describe } from './panels.js';
+import { createCbsExporter } from './export.js';
+
+export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, filter, exporter }) {
+  const LEVELS = createLevels();
+  const years = createYears({ net, api: LEVELS.pc6.api });
+  const S = {
+    year: CBS.DEFAULT_YEAR, indicator: CBS.DEFAULT_INDICATOR, level: 'pc6',
+    classify: 'quantile', palette: CBS.DEFAULT_PALETTE, reverse: false, opacity: 0.85, lock: false,
+    view: 'flat', maxHeight: CBS.MAX_HEIGHT,
+    queue: [], active: 0, total: 0, done: 0, ready: false,
+    rawFields: null, selected: null, notified: new Set(), inViewVals: [],
+  };
+  const L = () => LEVELS[S.level];
+  const on = () => sources.isEnabled('cbs');
+  const legendEl = ui.legend.section('cbs', 10);
+  const distEl = ui.distribution.section('cbs', 10);
+  const el = {};
+  let badge = null;
+
+  // ---------------------------------------------------------------- values
+  const palette = () => (S.reverse ? PALETTES[S.palette].slice().reverse() : PALETTES[S.palette]);
+  const statusCss = (s) => (s === 'pending' && S.palette === 'gray' ? PENDING_BW : STATUS[s].css);
+  const indicatorFor = (key) => indicatorByKey.get(key) || I(RAW_GROUP, key, key);
+  const currentIndicator = () => indicatorFor(S.indicator);
+  function evaluate(f, ind, levelKey) {
+    if (years.isPending(S.year)) return { s: 'pending' };
+    if (ind.levels && !ind.levels.includes(levelKey)) return { s: 'discontinued' };
+    return ind.compute(f.properties, f);
+  }
+  const currentStore = () => L().data.get(years.dataYearFor(S.year)) || new Map();
+  const filterOn = () => filter.isOn('cbs');
+  const passes = (level, id) => !level.pass || level.pass.get(id) !== false;
+
+  // ---------------------------------------------------------------- colours + heights (used by areas.js)
+  const colorCache = new Map();
+  function cesiumColor(css, alpha) {
+    const k = `${css}|${alpha}`;
+    let c = colorCache.get(k);
+    if (!c) { c = css ? Cesium.Color.fromCssColorString(css).withAlpha(alpha) : new Cesium.Color(0, 0, 0, 0); colorCache.set(k, c); }
+    return c;
+  }
+  const valueCss = (level, r) => (r && r.s === 'ok' && level.scale?.color ? level.scale.color(r.v) : statusCss(r?.s || 'pending'));
+  const style = {
+    view: () => S.view,
+    fill(level, id) {
+      const r = level.evals.get(id) || { s: 'pending' };
+      const css = valueCss(level, r);
+      if (!passes(level, id)) return filter.mode('cbs') === 'hide' || !css ? cesiumColor(null, 0) : cesiumColor(css, 0.3);
+      if (!css) return cesiumColor(null, 0);
+      if (r.s !== 'ok') return cesiumColor(css, 1);                       // white/gray always opaque
+      return cesiumColor(css, S.view === 'bars' ? 0.28 : S.opacity);      // under bars the polygon is a faint base
+    },
+    // Light outline on coloured areas, mid-gray on white/gray/empty ones: same-colour neighbours stay distinct.
+    outline(level, id) {
+      if (!passes(level, id)) return filter.mode('cbs') === 'hide' ? cesiumColor(null, 0) : cesiumColor('#6f6f6f', 0.5);
+      const r = level.evals.get(id);
+      return r && r.s === 'ok' && S.view !== 'bars' ? cesiumColor('#ffffff', 0.9) : cesiumColor('#6f6f6f', 0.85);
+    },
+    bar: (level, id) => cesiumColor(valueCss(level, level.evals.get(id)), 1),
+    height(level, id) {
+      const r = level.evals.get(id);
+      const base = 3 * level.heightFactor;
+      if (!r || r.s !== 'ok' || !level.scale?.norm) return base;
+      return base + level.scale.norm(r.v) * S.maxHeight * level.heightFactor;
+    },
+    raised: (level, id) => level.evals.get(id)?.s === 'ok' && passes(level, id),
+    geomKey: (level) => `${S.view}|${S.maxHeight}|${S.view === 'flat' ? '' : `${S.year}|${S.indicator}|${level.scale?.sig}|${filter.signature('cbs')}`}`,
+  };
+  const prims = createAreaPrimitives({ Cesium, view, style });
+  const isVisible = (entry) => on() && entry.level.key === S.level && entry.dy === years.dataYearFor(S.year);
+
+  // ---------------------------------------------------------------- level + tile loading
+  function updateLevel() {
+    const prev = S.level;
+    S.level = levelForHeight(S.level, view.cameraHeight());
+    if (badge) {
+      badge.hidden = !on();
+      badge.textContent = S.level === 'pc6' ? 'Showing PC6 · zoom out for PC4 averages' : 'Showing PC4 (CBS figures per 4-digit postcode) · zoom in for PC6';
+    }
+    return prev !== S.level;
+  }
+  function tilesInView(level, a) {
+    const x0 = Math.floor(a.west / level.tileX), x1 = Math.floor(a.east / level.tileX);
+    const y0 = Math.floor(a.south / level.tileY), y1 = Math.floor(a.north / level.tileY);
+    const out = [];
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) out.push([x, y]);
+    const cx = a.center.lon / level.tileX, cy = a.center.lat / level.tileY;
+    out.sort((p, q) => Math.hypot(p[0] + 0.5 - cx, p[1] + 0.5 - cy) - Math.hypot(q[0] + 0.5 - cx, q[1] + 0.5 - cy));
+    return out.slice(0, level.maxTiles);
+  }
+  const areaOf = (level) => view.viewArea(level.minRadiusKm, level.maxRadiusKm);
+  function clearQueue() { for (const t of S.queue) t.level.tiles.delete(t.key); S.queue = []; }
+  function scheduleLoad() {
+    if (!S.ready) return;   // wait until the year filter is known, or tiles would be cached without it
+    clearQueue();
+    if (!on()) { updateProgress(); return; }
+    const level = L();
+    const a = areaOf(level);
+    if (!a) { updateProgress(); return; }
+    const dy = years.dataYearFor(S.year);
+    for (const [tx, ty] of tilesInView(level, a)) {
+      const key = `${dy}|${tx}|${ty}`;
+      const st = level.tiles.get(key);
+      if (st === 'done' || st === 'loading') continue;
+      level.tiles.set(key, 'queued');
+      S.queue.push({ level, key, dy, tx, ty });
+    }
+    S.total = S.queue.length + S.active;
+    S.done = 0;
+    updateProgress();
+    pump();
+  }
+  function pump() {
+    while (S.active < CBS.CONCURRENCY && S.queue.length) {
+      const t = S.queue.shift();
+      S.active++;
+      t.level.tiles.set(t.key, 'loading');
+      loadTile(t)
+        .then((ids) => { t.level.tiles.set(t.key, 'done'); onTileLoaded(t, ids); })
+        .catch((e) => {
+          t.level.tiles.delete(t.key);
+          if (on()) ui.status(`CBS request failed (${e.message}). Move the map to retry. If this repeats, check network/CORS access to api.pdok.nl.`, true);
+        })
+        .finally(() => { S.active--; S.done++; updateProgress(); pump(); });
+    }
+  }
+  async function loadTile({ level, dy, tx, ty }) {
+    const bbox = [tx * level.tileX, ty * level.tileY, (tx + 1) * level.tileX, (ty + 1) * level.tileY].map((v) => v.toFixed(5)).join(',');
+    if (!level.data.has(dy)) level.data.set(dy, new Map());
+    const data = level.data.get(dy);
+    const added = [];
+    await net.fetchAllPages(`${level.api}?f=json&limit=${CBS.PAGE_LIMIT}&bbox=${bbox}${years.params(dy)}`, 'cbs', (features) => {
+      for (const f of features) {
+        const p = f.properties || {};
+        const id = p[level.idField] != null ? String(p[level.idField]) : null;
+        if (Number(p.jaarcode) !== dy || !id || !f.geometry) continue;
+        if (data.has(id)) continue;          // already drawn by a neighbouring tile
+        const meta = featureMeta(f.geometry);
+        data.set(id, { id, level: level.key, geometry: f.geometry, properties: p, _areaKm2: meta.areaKm2, _bbox: meta.bbox, _centroid: meta.centroid });
+        added.push(id);
+        if (!S.rawFields) addRawFields(p);
+      }
+    });
+    return added;
+  }
+  function onTileLoaded(t, ids) {
+    if (!ids.length) return;
+    t.level.prims.set(t.key, { level: t.level, dy: t.dy, ids, fill: null, fillFlat: null, outline: null, bars: null });
+    scheduleRecompute();
+  }
+  function updateProgress() {
+    const busy = S.active > 0 || S.queue.length > 0;
+    ui.progress('cbs', busy ? S.done : 0, busy ? S.total : 0);
+    if (!on()) return;
+    if (busy) ui.status(`Loading ${L().label} tiles ${S.done}/${S.total}…`);
+    else if (!ui.status.isError()) {
+      const dy = years.dataYearFor(S.year);
+      const n = L().data.get(dy)?.size || 0;
+      ui.status(n ? `${NUM_FMT.format(n)} ${L().label} loaded (${dy}${years.isPending(S.year) ? ' boundaries' : ''}). Click an area for details.` : 'Move the camera over NL to load data.');
+    }
+  }
+
+  // ---------------------------------------------------------------- recompute: scale, filter, colours, panels
+  const scheduleRecompute = debounce(() => recompute(), 120);
+  function recompute() {
+    const level = L();
+    const dy = years.dataYearFor(S.year);
+    const data = currentStore();
+    const ind = currentIndicator();
+    level.evals = new Map();
+    const values = [];
+    for (const [id, f] of data) {
+      const r = evaluate(f, ind, level.key);
+      level.evals.set(id, r);
+      if (r.s === 'ok' && Number.isFinite(r.v)) values.push(r.v);
+    }
+    level.pass = null;
+    if (filterOn()) {
+      level.pass = new Map();
+      let n = 0;
+      for (const [id, f] of data) { const ok = filter.passes('cbs', f); level.pass.set(id, ok); if (ok) n++; }
+      filter.report('cbs', { matched: n, total: data.size });
+    } else filter.refresh('cbs');
+    if (S.lock && level.locked) level.scale = level.locked;
+    else {
+      level.scale = buildScale(values, { colors: palette(), classify: S.classify, domain: ind.domain });
+      if (S.lock) level.locked = level.scale;
+    }
+    for (const lv of Object.values(LEVELS)) {
+      for (const entry of lv.prims.values()) {
+        if (lv === level && entry.dy === dy && on()) {
+          if (prims.needsBuild(entry)) prims.build(entry, data);
+          else prims.recolorSoon(entry);
+        }
+        prims.setVisible(entry, isVisible(entry));
+      }
+    }
+    ui.tooltip.hide();
+    renderLegend();
+    renderPanels();
+    highlightSelected();
+    updateProgress();
+    checkIndicatorPublished(ind, data.size);
+    store.set('year', S.year);
+    view.requestRender();
+  }
+
+  // Toast when the chosen indicator has no values at all for this year in the loaded areas.
+  function checkIndicatorPublished(ind, n) {
+    if (years.isPending(S.year) || n < 20 || S.active || S.queue.length) return;
+    const counts = { ok: 0, secret: 0, pending: 0, discontinued: 0 };
+    for (const r of L().evals.values()) counts[r.s]++;
+    if (counts.ok > 0) return;
+    const key = `${S.year}|${ind.key}|${S.level}`;
+    if (S.notified.has(key)) return;
+    S.notified.add(key);
+    const lbl = L().label;
+    if (counts.pending >= n * 0.9) ui.toast(`“${ind.label}” for ${S.year} has not been published yet at ${lbl} level (CBS fills it in later).`);
+    else if (counts.discontinued >= n * 0.9) ui.toast(`“${ind.label}” is not published at ${lbl} level.`);
+    else ui.toast(`“${ind.label}” has no published values for ${S.year} in the loaded ${lbl} areas.`);
+  }
+
+  // ---------------------------------------------------------------- legend, distribution, selected area
+  const panelCtx = () => ({ S, L, ind: currentIndicator(), years, palette, statusCss, filterOn, filterMode: () => filter.mode('cbs'), evaluate });
+  const OFF_NOTE = '<p class="note" style="margin:0">CBS source is switched off.</p>';
+  function renderLegend() { legendEl.innerHTML = on() ? legendHtml(panelCtx()) : OFF_NOTE; }
+
+  function inViewValues() {
+    const level = L();
+    const area = areaOf(level);
+    const counts = { ok: 0, secret: 0, pending: 0, discontinued: 0 };
+    const vals = [];
+    for (const [id, f] of currentStore()) {
+      if (area && !bboxIntersects(f._bbox, area)) continue;
+      if (!passes(level, id)) continue;
+      const r = level.evals.get(id);
+      if (!r) continue;
+      counts[r.s]++;
+      if (r.s === 'ok') vals.push(r.v);
+    }
+    vals.sort((a, b) => a - b);
+    return { counts, vals };
+  }
+  const selectedFeature = () => (S.selected && S.selected.level === S.level ? currentStore().get(S.selected.id) || null : null);
+  function renderPanels() {
+    if (!on()) { ui.distribution.setCount(''); distEl.innerHTML = OFF_NOTE; renderDetail(); return; }
+    const { counts, vals } = inViewValues();
+    const n = counts.ok + counts.secret + counts.pending + counts.discontinued;
+    ui.distribution.setCount(n ? `${NUM_FMT.format(n)} ${L().label}${filterOn() ? ' matching filter' : ''}` : '');
+    const sel = selectedFeature(), r = sel ? L().evals.get(sel.id) : null;
+    distEl.innerHTML = distributionHtml(panelCtx(), counts, vals, r && r.s === 'ok' ? { v: r.v, label: sel.id } : null);
+    S.inViewVals = vals;
+    renderDetail();
+  }
+  function renderDetail() {
+    if (!S.selected || ui.details.owner !== 'cbs') return;
+    const f = selectedFeature();
+    ui.details.update('cbs', { title: `Selected ${f ? L().label : 'area'}`, badge: f ? f.id : '', html: detailHtml(panelCtx(), f, S.inViewVals) });
+  }
+  function select(hit) {
+    S.selected = hit;
+    ui.details.show({ owner: 'cbs', title: `Selected ${L().label}`, badge: hit.id, html: '', onClose: clearSelection });
+    renderPanels();
+    highlightSelected();
+  }
+  function clearSelection() { S.selected = null; renderPanels(); highlightSelected(); }
+  bus.on('selection:changed', ({ owner }) => { if (owner !== 'cbs' && S.selected) clearSelection(); });
+
+  let highlight = [];
+  function highlightSelected() {
+    highlight.forEach((e) => view.viewer.entities.remove(e));
+    highlight = [];
+    const f = on() ? selectedFeature() : null;
+    if (f) {
+      const level = L();
+      const h = S.view === 'extrude' && level.evals.get(f.id)?.s === 'ok' ? style.height(level, f.id) + 2 : 3 * level.heightFactor;
+      for (const poly of polygonsOf(f.geometry)) {
+        const ring = poly[0];
+        if (!ring || ring.length < 3) continue;
+        highlight.push(view.viewer.entities.add({
+          polyline: { positions: Cesium.Cartesian3.fromDegreesArrayHeights(ring.flatMap(([x, y]) => [x, y, h])), width: 3, material: Cesium.Color.fromCssColorString('#191919') },
+        }));
+      }
+    }
+    view.requestRender();
+  }
+
+  // ---------------------------------------------------------------- picking (our primitives pick as 'pc6|<id>#…')
+  function fromPick(picked) {
+    if (!picked || typeof picked.id !== 'string') return null;
+    const m = /^(pc6|pc4)\|([^#]+)/.exec(picked.id);
+    return m ? { level: m[1], id: m[2] } : null;
+  }
+  view.addPicker({
+    priority: 0,
+    match(picked) {
+      const hit = fromPick(picked);
+      if (!hit || !on()) return null;
+      return {
+        tooltip() {
+          const r = hit.level === S.level ? L().evals.get(hit.id) : null;
+          if (!r) return null;
+          const ind = currentIndicator();
+          return `<b>${L().label} ${hit.id}</b><br>${ind.label}<br><b>${describe(r, ind)}</b>`;
+        },
+        click: () => select(hit),
+      };
+    },
+  });
+
+  // ---------------------------------------------------------------- controls (in the CBS header)
+  function indicatorOptionsHtml(selected) {
+    const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const groups = new Map();
+    for (const d of INDICATORS) { if (!groups.has(d.group)) groups.set(d.group, []); groups.get(d.group).push(d); }
+    let html = '';
+    for (const [g, list] of groups) {
+      html += `<optgroup label="CBS · ${esc(g)}">${list.map((d) => `<option value="${d.key}"${d.key === selected ? ' selected' : ''}>${esc(d.label)}</option>`).join('')}</optgroup>`;
+    }
+    if (S.rawFields?.length) {
+      html += `<optgroup label="CBS · ${RAW_GROUP}">${S.rawFields.map((k) => `<option value="${k}"${k === selected && !indicatorByKey.has(k) ? ' selected' : ''}>${k}</option>`).join('')}</optgroup>`;
+    }
+    return html;
+  }
+  function buildIndicatorSelect() {
+    el.indicator.innerHTML = indicatorOptionsHtml(S.indicator);
+    el.indicatorNote.textContent = currentIndicator().note || '';
+  }
+  function addRawFields(props) {
+    S.rawFields = Object.keys(props).sort().filter((k) => {
+      if (SKIP_RAW.has(k)) return false;
+      const v = props[k];
+      return typeof v === 'number' || (typeof v === 'string' && Number.isFinite(Number(v)));
+    });
+    buildIndicatorSelect();
+    filter.refresh('cbs', { fields: true });
+  }
+  function buildYearSwitch() {
+    el.yearSwitch.innerHTML = '';
+    for (const y of CBS.YEARS) {
+      const info = years.info[y];
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', String(y === S.year));
+      b.innerHTML = `${y}<span class="badge">${info == null ? '…' : info.published ? (info.assumed ? 'assumed' : 'published') : 'not yet'}</span>`;
+      b.addEventListener('click', () => {
+        S.year = y;
+        unlockAll();
+        buildYearSwitch(); scheduleLoad(); recompute(); notifyUnpublishedYear();
+      });
+      el.yearSwitch.appendChild(b);
+    }
+    const info = years.info[S.year];
+    el.yearNote.textContent = info && info.published === false
+      ? `CBS has not published ${S.year} data yet; it turns into a coloured map automatically once it appears in the API.`
+      : S.year >= 2023 ? 'Recent years are completed by CBS over ~3 years: gray areas / fields will fill in later.' : '';
+  }
+  function notifyUnpublishedYear() {
+    if (!years.isPending(S.year)) return;
+    ui.modal(`${S.year} data not published yet`,
+      `CBS has not yet published PC6/PC4 statistics for <b>${S.year}</b> in the PDOK API.<br><br>
+       The map shows the ${years.dataYearFor(S.year)} postcode boundaries in <b>gray</b> (= filled in later).
+       It switches to colour automatically once ${S.year} appears in the API.`);
+  }
+  const unlockAll = () => { for (const lv of Object.values(LEVELS)) lv.locked = null; };
+
+  function mount(body) {
+    const o = ui.left.original;
+    Object.assign(el, { yearSwitch: o.yearSwitch, yearNote: o.yearNote, indicator: o.indicator, indicatorNote: o.indicatorNote, classify: o.classify, palette: o.palette, lock: o.lock, opacity: o.opacity });
+    // the year, indicator and spectrum/display blocks of index.html move into this header
+    body.append(o.yearSwitch.closest('.block'), o.indicator.closest('.block'), o.classify.closest('.block'));
+    el.palette.innerHTML = '';
+    for (const [k, label] of Object.entries(PALETTE_LABELS)) el.palette.appendChild(new Option(label, k, false, k === S.palette));
+    el.lock.closest('label').insertAdjacentHTML('afterend', '<label class="check"><input id="reverse" type="checkbox"> Reverse spectrum</label>');
+    el.opacity.value = String(S.opacity);
+    el.classify.closest('.block').insertAdjacentHTML('beforeend', `
+      <div>
+        <label class="lbl" for="view-mode">View</label>
+        <select id="view-mode">
+          <option value="flat">Flat polygons</option>
+          <option value="extrude">Extruded polygons (height = value)</option>
+          <option value="bars">Hexagon bars (height = value)</option>
+        </select>
+      </div>
+      <div>
+        <label class="lbl" for="max-height">Max height <span id="max-height-val"></span></label>
+        <input id="max-height" type="range" min="50" max="1500" step="50" value="${S.maxHeight}">
+      </div>`);
+    const q = (id) => body.querySelector(`#${id}`);
+    el.reverse = q('reverse'); el.view = q('view-mode'); el.maxHeight = q('max-height'); el.maxHeightVal = q('max-height-val');
+
+    el.indicator.addEventListener('change', () => { S.indicator = el.indicator.value; unlockAll(); el.indicatorNote.textContent = currentIndicator().note || ''; recompute(); });
+    el.classify.addEventListener('change', () => { S.classify = el.classify.value; unlockAll(); recompute(); });
+    el.palette.addEventListener('change', () => { S.palette = el.palette.value; unlockAll(); store.set('palette', S.palette); recompute(); });
+    el.reverse.addEventListener('change', () => { S.reverse = el.reverse.checked; unlockAll(); recompute(); });
+    el.lock.addEventListener('change', () => { S.lock = el.lock.checked; for (const lv of Object.values(LEVELS)) lv.locked = S.lock ? lv.scale : null; recompute(); });
+    el.opacity.addEventListener('input', () => { S.opacity = Number(el.opacity.value); recompute(); });
+    el.view.addEventListener('change', () => { S.view = el.view.value; recompute(); });
+    const showMax = () => { el.maxHeightVal.textContent = `(${el.maxHeight.value} m at PC6, ×${LEVELS.pc4.heightFactor} at PC4)`; };
+    showMax();
+    el.maxHeight.addEventListener('input', showMax);
+    el.maxHeight.addEventListener('change', () => { S.maxHeight = Number(el.maxHeight.value); if (S.view !== 'flat') recompute(); });
+
+    badge = ui.mapOverlay.badge('pc6-level');
+    buildIndicatorSelect();
+    buildYearSwitch();
+    updateLevel();
+    store.set('year', S.year);
+    store.set('palette', S.palette);
+  }
+
+  // ---------------------------------------------------------------- filter target
+  filter.addTarget({
+    key: 'cbs',
+    label: 'CBS areas (PC6 / PC4)',
+    exprPlaceholder: 'aantal_inwoners > 300 AND (percentage_huurwoningen > 20 OR pct_65plus >= 25) AND postcode6 ~ "^18"',
+    itemLabel: () => L().label,
+    fieldOptionsHtml: (sel) => indicatorOptionsHtml(sel),
+    fieldInfo: (key) => indicatorFor(key),
+    defaultField: () => S.indicator,
+    values(key) {
+      const level = L(), data = currentStore(), ind = indicatorFor(key);
+      const vals = [];
+      for (const f of data.values()) { const x = evaluate(f, ind, level.key); if (x.s === 'ok' && Number.isFinite(x.v)) vals.push(x.v); }
+      vals.sort((a, b) => a - b);
+      return { vals, n: data.size };
+    },
+    value: (f, key) => evaluate(f, indicatorFor(key), f.level),
+    completions: () => [
+      ...INDICATORS.map((d) => ({ k: d.key, d: `${d.label} · computed` })),
+      ...(S.rawFields || []).filter((k) => !indicatorByKey.has(k)).map((k) => ({ k, d: 'raw CBS field' })),
+      { k: 'id', d: 'area postcode (text)' }, { k: 'postcode6', d: 'PC6 postcode (text)' }, { k: 'postcode', d: 'PC4 postcode' },
+    ],
+    knownNames: () => (S.rawFields ? new Set([...INDICATORS.map((d) => d.key), ...S.rawFields, 'id', 'postcode6', 'postcode']) : null),
+    // Indicator keys use the same computation as the map; raw fields the published value.
+    exprValue(f, name) {
+      if (name === 'id') return f.id;
+      if (indicatorByKey.has(name)) {
+        const x = evaluate(f, indicatorByKey.get(name), f.level);
+        return x.s === 'ok' ? (x.label ?? x.v) : undefined;
+      }
+      if (years.isPending(S.year)) return undefined;
+      const v = f.properties[name];
+      const st = codeStatus(v);
+      if (st === 'ok') return Number(v);
+      if (st === null) return String(v);   // genuine text such as an income band or postcode
+      return undefined;
+    },
+    emptyNote: () => (years.isPending(S.year) ? ` (${S.year} is not published yet)` : ''),
+    note: () => `Applies to the level on screen (${L().label}); counts such as residents are PC4 totals when zoomed out.`,
+    changed: () => recompute(),
+  });
+
+  // ---------------------------------------------------------------- export
+  exporter?.addExporter(createCbsExporter({ LEVELS, S, L, years, net, filter, evaluate, currentStore, areaOf, passes, on }));
+
+  // ---------------------------------------------------------------- reactions
+  bus.on('camera:moved', () => {
+    const switched = updateLevel();
+    scheduleLoad();
+    if (switched) recompute(); else renderPanels();
+  });
+  bus.on('source:state', ({ key, state, prev }) => {
+    if (key === 'cbs' && prev === 'offline' && state === 'online') { ui.status('', false); scheduleLoad(); }
+  });
+
+  // ---------------------------------------------------------------- source contract
+  return {
+    key: 'cbs',
+    title: 'CBS',
+    sub: 'Postcode statistics PC6 / PC4 · via PDOK',
+    check: () => net.fetchJSON(`${LEVELS.pc6.api}?f=json&limit=1`, null, 8000),
+    mount,
+    setEnabled(enabled) {
+      if (!enabled) { clearQueue(); updateProgress(); ui.tooltip.hide(); }
+      updateLevel();
+      scheduleLoad();
+      recompute();
+    },
+    async start() {
+      recompute();
+      ui.status('Checking which years CBS has published…');
+      try {
+        const ok = await years.probe();
+        if (!ok) ui.status('The API ignored the year filter: years are filtered in the browser (slower).', true);
+      } catch (e) {
+        ui.status(`Could not reach the PDOK API (${e.message}). Check network/CORS access to api.pdok.nl.`, true);
+        years.assumeAll();
+      }
+      S.ready = true;
+      buildYearSwitch();
+      scheduleLoad();
+      recompute();
+      notifyUnpublishedYear();
+    },
+    // read-only view for other modules / the console
+    get year() { return S.year; },
+  };
+}

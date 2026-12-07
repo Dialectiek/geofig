@@ -1,0 +1,97 @@
+// CBS PC6/PC4 values and indicator definitions (no DOM, no Cesium).
+//
+// Special CBS values
+//   -99997  secret / suppressed for privacy     -> status 'secret'       (drawn white)
+//   -99995  published in a later CBS version    -> status 'pending'      (drawn gray; null / missing field too)
+//   -99991  no longer published at this level   -> status 'discontinued' (no fill)
+// An indicator: { group, key, label, compute(props, feature) -> { s, v, label? }, levels?, unit, decimals, domain?, note }
+export const GAS_KWH_PER_M3 = 9.77;
+
+export function codeStatus(v) {
+  if (v === null || v === undefined || v === '') return 'pending';
+  const n = typeof v === 'number' ? v : Number(v);
+  if (!Number.isFinite(n)) return null;
+  if (n === -99997) return 'secret';
+  if (n === -99995) return 'pending';
+  if (n <= -99990) return 'discontinued';
+  return 'ok';
+}
+export function raw(field) {
+  return (p) => {
+    const v = p[field];
+    const s = codeStatus(v);
+    return s === 'ok' ? { s, v: Number(v) } : { s: s || 'discontinued' };
+  };
+}
+export function combine(parts) {
+  if (parts.some((x) => x.s === 'secret')) return 'secret';
+  if (parts.some((x) => x.s === 'discontinued')) return 'discontinued';
+  if (parts.some((x) => x.s === 'pending')) return 'pending';
+  return 'ok';
+}
+export function ratio(num, den, scale = 100) {
+  const fn = raw(num), fd = raw(den);
+  return (p) => {
+    const a = fn(p), b = fd(p);
+    const s = combine([a, b]);
+    if (s !== 'ok') return { s };
+    if (b.v <= 0) return { s: 'secret' };
+    return { s, v: (a.v / b.v) * scale };
+  };
+}
+export function incomeBand(p) {
+  const v = p.mediaan_inkomen_huishouden;
+  const s = codeStatus(v);
+  if (s && s !== 'ok') return { s };
+  if (typeof v !== 'string') return { s: 'discontinued' };
+  if (/onclassificeerbaar|geheim/i.test(v)) return { s: 'secret', label: v };
+  const m = v.match(/(\d{1,3})\s*-\s*(\d{1,3})/);
+  if (!m) return { s: 'discontinued', label: v };
+  return { s: 'ok', v: (Number(m[1]) + Number(m[2])) / 2, label: v };
+}
+
+// ------------------------------------------------------------------ indicators
+export const I = (group, key, label, opts = {}) => ({
+  group, key, label, compute: opts.compute || raw(key), levels: opts.levels || null,
+  unit: opts.unit || '', decimals: opts.decimals ?? 0, domain: opts.domain || null, note: opts.note || '',
+});
+export const INDICATORS = [
+  I('Energy', 'gemiddeld_gasverbruik_woning', 'Gas use per dwelling (m³)', { unit: ' m³' }),
+  I('Energy', 'gas_kwh', 'Gas use per dwelling (kWh)', {
+    compute: (p) => { const r = raw('gemiddeld_gasverbruik_woning')(p); return r.s === 'ok' ? { s: 'ok', v: r.v * GAS_KWH_PER_M3 } : r; },
+    unit: ' kWh', note: `Converted at ${GAS_KWH_PER_M3} kWh/m³.`,
+  }),
+  I('Energy', 'gemiddeld_elektriciteitsverbruik_woning', 'Electricity use per dwelling (kWh)', { unit: ' kWh' }),
+  I('Population', 'aantal_inwoners', 'Residents', { note: 'A count: PC4 totals are much larger than PC6 values, so each level has its own scale.' }),
+  I('Population', 'density', 'Residents per km²', {
+    compute: (p, f) => { const r = raw('aantal_inwoners')(p); return r.s !== 'ok' ? r : f._areaKm2 > 0 ? { s: 'ok', v: r.v / f._areaKm2 } : { s: 'secret' }; },
+    note: 'Area computed from the polygon.',
+  }),
+  I('Population', 'pct_65plus', 'Residents 65+ (%)', { compute: ratio('aantal_inwoners_65_jaar_en_ouder', 'aantal_inwoners'), unit: '%', decimals: 1 }),
+  I('Population', 'pct_0_15', 'Residents 0–15 (%)', { compute: ratio('aantal_inwoners_0_tot_15_jaar', 'aantal_inwoners'), unit: '%', decimals: 1 }),
+  I('Population', 'gemiddelde_huishoudensgrootte', 'Average household size', { decimals: 1 }),
+  I('Population', 'aantal_part_huishoudens', 'Private households'),
+  I('Population', 'pct_single', 'Single-person households (%)', { compute: ratio('aantal_eenpersoonshuishoudens', 'aantal_part_huishoudens'), unit: '%', decimals: 1 }),
+  I('Population', 'pct_singleparent', 'Single-parent households (% of households)', { compute: ratio('aantal_eenouderhuishoudens', 'aantal_part_huishoudens'), unit: '%', decimals: 1 }),
+  I('Housing', 'aantal_woningen', 'Dwellings'),
+  I('Housing', 'gemiddelde_woz_waarde_woning', 'Average WOZ value (× €1,000)'),
+  I('Housing', 'percentage_koopwoningen', 'Owner-occupied (%)', { unit: '%' }),
+  I('Housing', 'percentage_huurwoningen', 'Rented (%)', { unit: '%' }),
+  I('Housing', 'pct_corp', 'Housing-association rentals (%)', { compute: ratio('aantal_huurwoningen_in_bezit_woningcorporaties', 'aantal_woningen'), unit: '%', decimals: 1 }),
+  I('Housing', 'pct_pre1945', 'Dwellings built before 1945 (%)', { compute: ratio('aantal_woningen_bouwjaar_voor_1945', 'aantal_woningen'), unit: '%', decimals: 1 }),
+  I('Housing', 'pct_multi', 'Multi-family dwellings (%)', { compute: ratio('aantal_meergezins_woningen', 'aantal_woningen'), unit: '%', decimals: 1 }),
+  I('Housing', 'pct_vacant', 'Unoccupied dwellings (%)', { compute: ratio('aantal_niet_bewoonde_woningen', 'aantal_woningen'), unit: '%', decimals: 1 }),
+  I('Income & social', 'mediaan_inkomen_huishouden', 'Median household income band (percentile midpoint)', {
+    compute: incomeBand, domain: [0, 100],
+    note: 'CBS publishes this band at PC6 for 2015–2019 only; expect no values for 2023–2025.',
+  }),
+  I('Income & social', 'gemiddeld_inkomen_huishouden', 'Average household income (× €1,000, PC4 only)', { levels: ['pc4'], decimals: 1 }),
+  I('Income & social', 'pct_benefits', 'Residents on benefits below AOW age (%)', { compute: ratio('aantal_personen_met_uitkering_onder_aowlft', 'aantal_inwoners'), unit: '%', decimals: 1 }),
+  I('Origin', 'percentage_geb_nederland_herkomst_nederland', 'Born in NL, Dutch origin (%)', { unit: '%' }),
+  I('Facilities', 'dichtstbijzijnde_huisartsenpraktijk_afstand_in_km', 'Distance to GP practice (km)', { unit: ' km', decimals: 1 }),
+  I('Facilities', 'dichtstbijzijnde_grote_supermarkt_afstand_in_km', 'Distance to large supermarket (km)', { unit: ' km', decimals: 1 }),
+  I('Facilities', 'dichtstbijzijnde_treinstation_afstand_in_km', 'Distance to train station (km)', { unit: ' km', decimals: 1 }),
+];
+export const RAW_GROUP = 'All raw fields';
+export const SKIP_RAW = new Set(['id', 'postcode6', 'postcode', 'jaarcode', 'startdatum', 'einddatum', 'mediaan_inkomen_huishouden']);
+export const indicatorByKey = new Map(INDICATORS.map((d) => [d.key, d]));
