@@ -173,3 +173,6 @@ a{color:var(--fig-red)} a:hover{color:var(--fig-purple)}
 .exp-msg.bad{color:#b3261e}
 .exp-msg.good{color:#0a7d1d}
 .exp-warn{margin:8px 0 0;padding:6px 8px;border:1px solid #e7c36b;border-left:3px solid #c58a00;border-radius:6px;background:#fff8e5;color:#5c4300;font-size:12px;line-height:1.4}
+/* source links (dataset, metadata, licence) at the top of each source header body */
+.src-links{margin:0 0 8px;font-size:11.5px;line-height:1.5;color:#666}
+.src-links a{white-space:nowrap}
