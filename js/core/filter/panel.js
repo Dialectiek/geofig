@@ -39,6 +39,11 @@ export function createFilterPanel({ ui }) {
   root.innerHTML = `
     <h2>Filter</h2>
     <div id="flt-target-row" hidden><label class="lbl" for="flt-target">Filter on</label><select id="flt-target"></select></div>
+    <div id="flt-ex-row" hidden>
+      <label class="lbl" for="flt-examples">Example questions</label>
+      <select id="flt-examples"><option value="">Try an example…</option></select>
+      <p class="note" id="flt-ex-note" hidden></p>
+    </div>
     <div class="seg flt-tabs" role="tablist">
       <button type="button" role="tab" data-kind="builder" aria-checked="true">Builder</button>
       <button type="button" role="tab" data-kind="expr" aria-checked="false">Expression</button>
@@ -373,14 +378,29 @@ export function createFilterPanel({ ui }) {
     el.target.value = key;
     const { st, target } = T();
     el.fx.placeholder = target.exprPlaceholder || 'e.g. field_a > 300 AND (field_b > 20 OR field_c >= 25)';
-    el.fx.value = st.expr;
+        el.fx.value = st.expr;
     el.mode.value = st.mode;
+    const ex = target.examples?.() || [];
+    q('#flt-ex-row').hidden = !ex.length;
+    q('#flt-examples').innerHTML = `<option value="">Try an example…</option>${ex.map((e, i) => `<option value="${i}">${esc(e.label)}</option>`).join('')}`;
+    q('#flt-ex-note').hidden = true;
     root.querySelectorAll('.flt-tabs button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.kind === st.kind)));
     q('#flt-builder').hidden = st.kind !== 'builder';
     q('#flt-expr').hidden = st.kind !== 'expr';
     renderRows();
   }
   el.target.addEventListener('change', () => selectTarget(el.target.value));
+  // example questions: fill the expression editor with a ready-made filter that users can then adjust
+  q('#flt-examples').addEventListener('change', (e) => {
+    const ex = T().target.examples?.()[Number(e.target.value)];
+    if (!ex) return;
+    el.fx.value = ex.expr;
+    setKind('expr');
+    const note = q('#flt-ex-note');
+    note.textContent = `${ex.why ? `${ex.why} ` : ''}Thresholds are examples: edit the expression to fit your question.`;
+    note.hidden = false;
+    e.target.value = '';
+  });
   root.querySelectorAll('.flt-tabs button').forEach((b) => b.addEventListener('click', () => setKind(b.dataset.kind)));
   q('#flt-clear').addEventListener('click', () => {
     const { st } = T();

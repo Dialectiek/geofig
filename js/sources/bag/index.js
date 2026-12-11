@@ -170,6 +170,12 @@ export function createBagSource({ ui, net, sources, view, buildings }) {
     key: 'bag',
     title: 'BAG',
     sub: 'Buildings & units (panden, verblijfsobjecten) · via PDOK',
+    links: [
+      { label: 'Dataset & metadata', href: 'https://data.overheid.nl/dataset/10491-bag' },
+      { label: 'API', href: 'https://api.pdok.nl/kadaster/bag/ogc/v2/' },
+      { label: 'Licence: Public Domain Mark 1.0', href: 'https://creativecommons.org/publicdomain/mark/1.0/' },
+    ],
+    attribution: 'BAG, Kadaster (public domain)',
     check: () => net.fetchJSON(`${BAG.API}/pand/items?f=json&limit=1`, null, 8000),
     provider,
     setEnabled(enabled) { if (!enabled) clearQueue(); buildings.changed(); },

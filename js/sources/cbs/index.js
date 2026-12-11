@@ -18,7 +18,7 @@ import { createAreaPrimitives } from './areas.js';
 import { legendHtml, distributionHtml, detailHtml, describe } from './panels.js';
 import { createCbsExporter } from './export.js';
 
-export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, filter, exporter }) {
+export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, filter, exporter, figure }) {
   const LEVELS = createLevels();
   const years = createYears({ net, api: LEVELS.pc6.api });
   const S = {
@@ -467,7 +467,36 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
     },
     emptyNote: () => (years.isPending(S.year) ? ` (${S.year} is not published yet)` : ''),
     note: () => `Applies to the level on screen (${L().label}); counts such as residents are PC4 totals when zoomed out.`,
+    // Example questions (Filter tab). Thresholds are illustrative; users adjust them in the expression editor.
+    examples: () => [
+      { label: 'Busy postcodes with many rented homes', expr: 'aantal_inwoners > 300 AND percentage_huurwoningen > 20',
+        why: 'More than 300 residents and over 20% rented dwellings.' },
+      { label: 'Ageing neighbourhoods', expr: 'pct_65plus >= 30', why: 'At least 30% of residents are 65 or older.' },
+      { label: 'Old housing with high gas use', expr: 'pct_pre1945 >= 50 AND gemiddeld_gasverbruik_woning > 1500',
+        why: 'Mostly pre-1945 dwellings using more than 1,500 m³ of gas a year: candidates for insulation.' },
+      { label: 'Possible energy poverty risk', expr: 'gemiddelde_woz_waarde_woning < 250 AND gemiddeld_gasverbruik_woning > 1400 AND pct_benefits >= 10',
+        why: 'Low property values, high gas use and many residents on benefits together.' },
+      { label: 'Single-person households in rented homes', expr: 'pct_single >= 50 AND percentage_huurwoningen >= 50',
+        why: 'At least half single-person households and at least half rented dwellings.' },
+      { label: 'Far from a train station', expr: 'dichtstbijzijnde_treinstation_afstand_in_km > 5',
+        why: 'More than 5 km by road to the nearest train station.' },
+    ],
     changed: () => recompute(),
+  });
+
+  // ---------------------------------------------------------------- legend for the exported map figure
+  figure?.addLegend({
+    order: 10,
+    legend() {
+      if (!on()) return null;
+      const ind = currentIndicator(), level = L(), pending = years.isPending(S.year);
+      const { rows, gradient } = pending ? { rows: [] } : scaleLegendRows(level.scale, (v) => fmtShort(v, ind), ind.unit, palette());
+      rows.push({ color: statusCss('secret'), label: 'Suppressed for privacy' }, { color: statusCss('pending'), label: 'Filled in later by CBS' });
+      if (filterOn()) rows.push({ color: '#ffffff', label: `Does not match the filter (${filter.mode('cbs') === 'hide' ? 'hidden' : 'dimmed'})`, dashed: true });
+      const f = filter.describe('cbs');
+      return { title: ind.label, subtitle: `CBS · ${level.label} · ${S.year}${pending ? ` (not published; ${years.dataYearFor(S.year)} boundaries)` : ''}`,
+        note: f ? `Filter: ${f}` : '', rows, gradient };
+    },
   });
 
   // ---------------------------------------------------------------- export
@@ -488,6 +517,14 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
     key: 'cbs',
     title: 'CBS',
     sub: 'Postcode statistics PC6 / PC4 · via PDOK',
+    links: [
+      { label: 'Dataset', href: 'https://www.pdok.nl/introductie/-/article/cbspostcode6' },
+      { label: 'Metadata (NGR)', href: 'https://www.nationaalgeoregister.nl/geonetwork/srv/api/records/e9841ae6-8f1d-460f-9506-a6b5ed2dc15f' },
+      { label: 'API', href: 'https://api.pdok.nl/cbs/postcode6/ogc/v1' },
+      { label: 'Licence: CC BY 4.0', href: 'https://creativecommons.org/licenses/by/4.0/' },
+      { label: 'Municipal boundaries (NGR)', href: 'https://www.nationaalgeoregister.nl/geonetwork/srv/dut/catalog.search#/metadata/effe1ab0-073d-437c-af13-df5c5e07d6cd' },
+    ],
+    attribution: 'CBS Kerncijfers per postcode (CC BY 4.0); postcode areas: CBS and Esri Nederland',
     check: () => net.fetchJSON(`${LEVELS.pc6.api}?f=json&limit=1`, null, 8000),
     mount,
     setEnabled(enabled) {

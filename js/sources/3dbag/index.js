@@ -225,14 +225,14 @@ export function createTdbagSource({ Cesium, bus, ui, sources, view, buildings })
 
   // ---------------------------------------------------------------- source contract
   function mount(body) {
-    body.innerHTML = `
+    body.insertAdjacentHTML('beforeend', `
       <label class="lbl">Level of detail</label>
       <div class="seg" id="bld-lod" role="radiogroup" aria-label="3DBAG level of detail">
         ${['lod12', 'lod13', 'lod22'].map((l) => `<button type="button" role="radio" data-lod="${l}" aria-checked="${l === T.lod}">LoD ${l[3]}.${l[4]}</button>`).join('')}
       </div>
-      <label class="check" style="margin-top:8px"><input id="bld-ground" type="checkbox" checked> Stand buildings on the map (auto height)</label>
+            <label class="check" style="margin-top:8px"><input id="bld-ground" type="checkbox" checked> Stand buildings on the map (auto height)</label>
       <button type="button" class="link" id="bld-resnap">Snap again to this view</button>
-      <p class="note" id="bld-3d-note">Blocky LoD 1.2 is lightest; LoD 2.2 has full roof shapes.</p>`;
+      <p class="note" id="bld-3d-note">Blocky LoD 1.2 is lightest; LoD 2.2 has full roof shapes.</p>`);
     el.note = body.querySelector('#bld-3d-note');
     body.querySelector('#bld-ground').addEventListener('change', (e) => { T.autoGround = e.target.checked; updateGround(); });
     body.querySelector('#bld-resnap').addEventListener('click', () => { T.groundMode = null; updateGround(); });
@@ -249,6 +249,12 @@ export function createTdbagSource({ Cesium, bus, ui, sources, view, buildings })
     key: '3dbag',
     title: '3DBAG',
     sub: '3D building models (3D Tiles) · v2025.09.03',
+    links: [
+      { label: 'Website', href: 'https://3dbag.nl' },
+      { label: 'Documentation', href: 'https://docs.3dbag.nl/en/' },
+      { label: 'Licence: CC BY 4.0', href: 'https://creativecommons.org/licenses/by/4.0/' },
+    ],
+    attribution: '3DBAG by 3DGI and TU Delft (CC BY 4.0)',
     check: () => (T.readyPromise || Promise.resolve()).then(() => { if (T.error || !T.tileset) throw new Error('3DBAG unavailable'); }),
     mount,
     setEnabled: () => buildings.refresh(),
