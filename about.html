@@ -122,6 +122,7 @@
 
       <h3>Creating filters</h3>
       <p>Open the <i>Filter</i> tab in the right panel. Non-matching areas are dimmed (or hidden, if you choose that), and the counts update as you go.</p>
+      <p><b>Example questions.</b> Not sure where to start? Pick one under <i>Example questions</i> (for example "Old housing with high gas use"). It fills in a ready-made filter that you can then adjust.</p>
       <p><b>Builder.</b> Click <i>+ Add a feature range</i>, pick a feature and drag the two handles over its histogram. Add more ranges with <i>+ AND</i> or <i>+ OR</i>. Each card has a <b>% / 123</b> toggle: <b>%</b> selects by rank among the loaded areas, <b>123</b> by actual values.</p>
       <p class="ex">Examples: <i>Residents</i> 123 from 300 · AND · <i>Rented (%)</i> 123 from 20. Or: <i>Gas use per dwelling</i> % from 90 (the 10% highest gas users in view).</p>
       <p><b>Expression.</b> Type a filter as text. Field names autocomplete as you type (↑ ↓, Enter or Tab).</p>
@@ -148,6 +149,7 @@
         <li>Press <b>Export</b>. Your active filter applies, so only matching areas are written.</li>
       </ol>
       <p>Buildings can be exported too when you are zoomed in to PC6 level: one row per building with its BAG id and its BAG and 3DBAG values (no geometry).</p>
+      <p><b>Map figure.</b> Tick <i>Map figure (PNG)</i> to save the current view as an image, with the title, legend, active filter and data credits drawn in. Choose <i>Double</i> resolution for print.</p>
       <p class="ex">Example: filter <code>aantal_inwoners &gt; 300 AND pct_benefits &gt;= 10</code>, choose Municipality · PC6 · Alkmaar, attributes "map indicator + filter fields", geometry none, and you get a small table of exactly those postcodes in Alkmaar.</p>
       <p>Exporting the whole country or with polygons can produce very large files; the export card warns you, and files above 200 MB are refused. Add a filter, pick fewer attributes or export a smaller area.</p>
     </section>
@@ -171,11 +173,11 @@
     <section>
       <h2>Data and credits</h2>
       <ul>
-        <li>Postcode statistics: CBS Kerncijfers per postcode, via the PDOK OGC API (CC BY 4.0). Postcode areas: CBS and Esri Nederland.</li>
-        <li>Municipal boundaries: CBS Gebiedsindelingen, via PDOK.</li>
-        <li>Buildings: BAG (Kadaster), via PDOK.</li>
-        <li>3D buildings: 3DBAG (3D geoinformation group, TU Delft).</li>
-        <li>Background maps: OpenStreetMap contributors, and PDOK BRT Achtergrondkaart.</li>
+        <li>Postcode statistics: <a href="https://www.pdok.nl/introductie/-/article/cbspostcode6">CBS Kerncijfers per postcode</a>, via the PDOK OGC API (<a href="https://www.nationaalgeoregister.nl/geonetwork/srv/api/records/e9841ae6-8f1d-460f-9506-a6b5ed2dc15f">metadata</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). Postcode areas: CBS and Esri Nederland.</li>
+        <li>Municipal boundaries: <a href="https://www.nationaalgeoregister.nl/geonetwork/srv/dut/catalog.search#/metadata/effe1ab0-073d-437c-af13-df5c5e07d6cd">CBS Gebiedsindelingen</a>, via PDOK.</li>
+        <li>Buildings: <a href="https://data.overheid.nl/dataset/10491-bag">BAG</a> (Kadaster), via PDOK (<a href="https://creativecommons.org/publicdomain/mark/1.0/">public domain</a>).</li>
+        <li>3D buildings: <a href="https://3dbag.nl">3DBAG</a> by 3DGI and the 3D geoinformation group, TU Delft (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).</li>
+        <li>Background maps: <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, and PDOK BRT Achtergrondkaart.</li>
         <li>3D map: CesiumJS.</li>
       </ul>
       <p>CBS counts are rounded and recent years are completed over time, so derived percentages are approximate.</p>
