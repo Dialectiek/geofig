@@ -12,6 +12,7 @@ import { createBuildingLayer } from './layers/buildings.js';
 import { createCbsSource } from './sources/cbs/index.js';
 import { createBagSource } from './sources/bag/index.js';
 import { createTdbagSource } from './sources/3dbag/index.js';
+import { createFigureExporter } from './core/export/figure.js';
 
 export async function start() {
   const Cesium = window.Cesium;
@@ -22,6 +23,7 @@ export async function start() {
   const view = createViewer({ Cesium, ui, bus });
   const filter = createFilterPanel({ ui });
   const exporter = createExportPanel({ ui, bus });
+  const figure = createFigureExporter({ view, sources, exporter });
   const ctx = { Cesium, bus, store, ui, sources, net, view, filter, exporter };
 
   // Shared layers (used by several sources)
