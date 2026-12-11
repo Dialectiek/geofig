@@ -8,8 +8,8 @@
 //   exporter           'cbs' (Export tab)
 //   store 'year'       the reference year for other layers (building year cut-off)
 import { CONFIG } from '../../core/config.js';
-import { NUM_FMT, debounce } from '../../core/util.js';
-import { PALETTES, PALETTE_LABELS, buildScale } from '../../core/palettes.js';
+import { NUM_FMT, debounce, fmtShort } from '../../core/util.js';
+import { PALETTES, PALETTE_LABELS, buildScale, scaleLegendRows } from '../../core/palettes.js';
 import { featureMeta, polygonsOf, bboxIntersects } from '../../core/geo.js';
 import { CBS, STATUS, PENDING_BW, createLevels, levelForHeight } from './config.js';
 import { createYears } from './years.js';

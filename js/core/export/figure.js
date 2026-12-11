@@ -8,6 +8,13 @@
 // background map.
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 const INK = '#191919', MUTED = '#555555';
+const LOGO_URL = new URL('../../../assets/geofig-logo.png', import.meta.url).href;   // drawn at the top of the title box
+let logo = null;
+async function loadLogo() {
+  if (!logo) logo = fetch(LOGO_URL).then((r) => (r.ok ? r.blob() : Promise.reject(r.status))).then(createImageBitmap)
+    .catch((e) => { console.warn('[figure] logo not loaded', e); logo = null; return null; });
+  return logo;
+}
 
 export function createFigureExporter({ view, sources, exporter }) {
   const legends = [];
@@ -20,6 +27,8 @@ export function createFigureExporter({ view, sources, exporter }) {
     const img = await createImageBitmap(mapBlob);
     const k = img.width / view.scene.canvas.clientWidth;          // CSS px -> image px
     const items = sorted().map((l) => l.legend()).filter(Boolean);
+    if (!legends.length) console.warn('[figure] no legends registered: check that createCbsSource and createBuildingLayer receive `figure` (js/main.js ctx).');
+    const logoImg = await loadLogo();
 
     const credits = [
       ...sources.all().filter((s) => s.attribution && sources.isEnabled(s.key)).map((s) => s.attribution),
@@ -39,15 +48,17 @@ export function createFigureExporter({ view, sources, exporter }) {
     g = cv.getContext('2d');
     g.drawImage(img, 0, 0);
 
-    // title box (top left)
-    const title = items[0]?.title || 'Geofig NL';
-    const lines = [[title, font(16, 700), INK]];
+    // title box (top left): logo, then the title of the first legend
+    const lines = [];
+    if (items[0]?.title) lines.push([items[0].title, font(16, 700), INK]);
     if (items[0]?.subtitle) lines.push([items[0].subtitle, font(12), MUTED]);
     if (items[0]?.note) lines.push([items[0].note, font(11), MUTED]);
     const maxW = img.width * 0.6;
     const wrapped = [];
     for (const [t, f, c] of lines) for (const w of wrap(g, t, f, maxW)) wrapped.push([w, f, c]);
-    panel(g, px(12), px(12), wrapped, px(10), px(4));
+    const logoH = logoImg ? px(26) : 0, logoW = logoImg ? Math.round(logoImg.width * logoH / logoImg.height) : 0;
+    if (!logoImg && !wrapped.length) wrapped.push(['Geofig NL', font(16, 700), INK]);
+    panel(g, px(12), px(12), wrapped, px(10), px(4), logoImg && { img: logoImg, w: logoW, h: logoH, gap: wrapped.length ? px(8) : 0 });
 
     // legend box (bottom left)
     const rows = [];
@@ -88,12 +99,13 @@ export function createFigureExporter({ view, sources, exporter }) {
     g.strokeStyle = 'rgba(0,0,0,0.12)';
     g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); g.stroke();
   }
-  function panel(g, x, y, lines, pad, gap) {
+  function panel(g, x, y, lines, pad, gap, head = null) {
     const sizes = lines.map(([t, f]) => { g.font = f; return { w: g.measureText(t).width, h: parseInt(f.split(' ')[1], 10) * 1.25 }; });
-    const w = Math.max(...sizes.map((s) => s.w)) + 2 * pad;
-    const h = sizes.reduce((a, s) => a + s.h, 0) + 2 * pad + gap * (lines.length - 1);
+    const w = Math.max(head ? head.w : 0, ...sizes.map((s) => s.w)) + 2 * pad;
+    const h = sizes.reduce((a, s) => a + s.h, 0) + 2 * pad + gap * Math.max(0, lines.length - 1) + (head ? head.h + head.gap : 0);
     box(g, x, y, w, h, pad / 2);
     let yy = y + pad;
+    if (head) { g.drawImage(head.img, x + pad, yy, head.w, head.h); yy += head.h + head.gap; }
     lines.forEach(([t, f, c], i) => {
       g.font = f; g.fillStyle = c; g.textBaseline = 'top';
       g.fillText(t, x + pad, yy); yy += sizes[i].h + gap;
@@ -164,4 +176,3 @@ export function createFigureExporter({ view, sources, exporter }) {
 
   return { addLegend(l) { legends.push(l); } };
 }
-
