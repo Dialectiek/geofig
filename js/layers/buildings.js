@@ -21,7 +21,7 @@
 //   the export needs, e.g. BAG attributes for the view).
 import { CONFIG } from '../core/config.js';
 import { fmtShort, esc, debounce } from '../core/util.js';
-import { buildScale, scaleLegendHtml, CAT_COLORS, PALETTES } from '../core/palettes.js';
+import { buildScale, scaleLegendHtml, scaleLegendRows, CAT_COLORS, PALETTES } from '../core/palettes.js';
 
 const BLD_SPECTRUM = PALETTES.whiteblack;   // buildings have their own spectrum, independent of the area map
 const BLD_NODATA = '#c9d9e6';               // no value (or attributes not loaded yet): pale blue, apart from the gray ramp
@@ -30,7 +30,7 @@ const BLD_SELECTED = '#ffd400';
 const NOW_YEAR = new Date().getFullYear();
 const PLAIN = { key: 'none', label: 'Plain (no colouring)', type: 'none' };
 
-export function createBuildingLayer({ Cesium, bus, store, ui, sources, view, exporter }) {
+export function createBuildingLayer({ Cesium, bus, store, ui, sources, view, exporter, figure }) {
   const B = { enabled: true, color: 'bouwjaar', yearCut: null, yearFromCbs: false, scale: null, cats: null, selected: null };
   let geometry = null;
   const providers = [];
@@ -222,6 +222,20 @@ export function createBuildingLayer({ Cesium, bus, store, ui, sources, view, exp
     showYear();
     renderNote();
   }
+
+  // ---------------------------------------------------------------- legend for the exported map figure
+  figure?.addLegend({
+    order: 50,
+    legend() {
+      if (!visible()) return null;
+      const def = featureDef();
+      let rows = [], gradient;
+      if (def.type === 'num') ({ rows, gradient } = scaleLegendRows(B.scale, (v) => fmtVal(def, v), def.unit || '', BLD_SPECTRUM));
+      else if (def.type === 'cat' && B.cats) rows = B.cats.map((c) => ({ color: c.css, label: c.label }));
+      if (def.type !== 'none') rows.push({ color: BLD_NODATA, label: 'No value / not loaded' });
+      return { title: `Buildings: ${def.label}`, rows, gradient };
+    },
+  });
 
   // ---------------------------------------------------------------- export (one row per BAG pand, no geometry)
   exporter?.addExporter({
