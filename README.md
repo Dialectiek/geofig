@@ -1,4 +1,4 @@
-<p><img src="assets/geofig-logo.png" alt="Geofig" height="64"> <b>NL</b></p>
+<p><img src="assets/geofig-logo.png" alt="Geofig" height="64"> <b>v0.1</b></p>
 
 # Geofig NL
 
@@ -6,16 +6,12 @@ Geofig is an open source interface that visualises official open datasets of the
 Free to use for all your geospatial figure needs.
 
 Current sources: CBS postcode statistics (PC6 / PC4), BAG buildings and 3DBAG 3D building models, queried live
-from PDOK and 3DBAG on a Cesium globe. No downloads, no build step.
-
-Run: serve this folder over http (`python -m http.server 8000`) and open `http://localhost:8000`.
-ES modules and Cesium's workers do not run from `file://`.
+from PDOK and 3DBAG on a Cesium globe. No downloads, or build step needed.
 
 ## Layout
 
 ```
 index.html                 page shell; loads styles.css + app.js
-about.html                 About & how-to page (static, no scripts)
 favicon.ico, assets/       logo, icon
 styles.css                 base styles
 app.js                     bootstrap: loads Cesium + css/dashboard.css, then js/main.js
@@ -34,6 +30,7 @@ js/core/                   source-agnostic services
   filter/engine.js         filter rules + expression parser (no DOM)
   filter/panel.js          "Filter" tab, works on any registered filter target (ranges in percentiles or values)
   export/panel.js          "Export" tab, works on any registered exporter (GeoJSON / CSV, size limit)
+  export/figure.js         map figure export (PNG) with title, legends of the visible layers and credits
 js/layers/buildings.js     shared 3D building layer: one geometry source + any number of attribute providers
 js/sources/cbs/            CBS (config, years, indicators, areas = primitives, panels = legend/details html, export, index)
 js/sources/bag/            BAG attribute provider
@@ -54,6 +51,7 @@ js/sources/3dbag/          3DBAG geometry (3D Tiles, snap to map) + tile-attribu
 | `ui.status` / `ui.progress(key, done, total)` / `ui.toast` / `ui.modal` / `ui.tooltip` | feedback |
 | `filter.addTarget(target)` | make the source filterable (interface in `filter/panel.js`) |
 | `exporter.addExporter(x)` | a card in the Export tab (interface in `export/panel.js`) |
+| `figure.addLegend({ order, legend })` | the source's legend in the exported map figure (interface in `export/figure.js`) |
 | `view.addPicker({ priority, match })` | hover tooltip + click for what the source draws |
 | `net.fetchJSON(url, key)` | requests that mark the source online/offline and stop when it is switched off |
 | `bus` / `store` | events (`camera:moved`, `source:toggled`, `selection:changed`, …) and shared values (`year`, `palette`) |
@@ -62,11 +60,65 @@ js/sources/3dbag/          3DBAG geometry (3D Tiles, snap to map) + tile-attribu
 ## Adding a source
 
 1. Create `js/sources/<key>/index.js` exporting `create<Name>Source(ctx)` that returns
-   `{ key, title, sub, check?(), mount?(body), setEnabled?(on), start?() }`.
-2. Use the slots above for its legend, distribution, details, filter and picking.
-3. Register it in `js/main.js`: `sources.register(create<Name>Source({ ...ctx, buildings }))`.
+   `{ key, title, sub, links?, attribution?, check?(), mount?(body), setEnabled?(on), start?() }`.
+   - `links`: `[{ label, href }]` for the dataset page, metadata and licence, shown at the top of the source header.
+   - `attribution`: the credit line printed in exported map figures.
+   - `check()`: a small request to the API; it runs at start and every minute and sets the online / offline state.
+   - Use only openly licensed data and link its licence.
+2. Use the slots above for its legend, distribution, details, filter and picking. Take each slot you use from `ctx`
+   in the function signature, e.g. `create<Name>Source({ ui, net, filter, exporter, figure })`. Slots are called with
+   `?.` (as in `figure?.addLegend(...)`), so a slot missing from the signature is skipped without an error.
+3. For a legend in the exported map figure, call `figure.addLegend({ order, legend() })`. `legend()` returns `null`
+   when the layer is not visible, or `{ title, subtitle?, note?, rows: [{ color, label, dashed? }], gradient? }`.
+   `scaleLegendRows()` from `js/core/palettes.js` turns a colour scale into rows; remember to import it.
+4. Optionally give a filter target example questions: `examples()` returns `[{ label, expr, why }]`; they appear in the
+   "Example questions" menu of the Filter tab.
+5. Register it in `js/main.js`: `sources.register(create<Name>Source({ ...ctx, buildings }))`.
+6. Add the source to the credits on the About page (`about.html`).
 
 Example: EP-Online energy labels would be a building attribute provider (like `sources/bag`):
 `features()` returns e.g. `{ key: 'label', label: 'Energy label', type: 'cat', cats: [['A','A'], …], get: (rec) => rec?.label }`,
 `record(id)` looks up the loaded label by BAG pand id, `update(ctx)` loads labels for the view, and `detailHtml(id)`
 adds a section to the selected building. The colour menu, legend, tooltip and "Selected" tab then work without changes.
+
+## Contributing
+
+The repository is public: you are welcome to read the code, fork it and build on
+it under the [licence](#licence). As Geofig is developed by one person as a side/passion project with limited time, pull requests are not accepted (at least for now...).
+
+**Issues.** Bug reports, ideas and suggestions for new open data sources are very welcome in the issue tracker:
+https://github.com/Dialectiek/geofig/issues. Please include what you did, what you expected and what happened; the browser and version; and, for
+map problems, the location and zoom level. Screenshots and the browser console output (F12 → Console) help a lot.
+For a new source, please include the dataset, its licence and its API.
+Please be patient, this is a passion/side project so review might (will) take time :).
+
+**Forks.** If you build your own version from a fork (https://github.com/Dialectiek/geofig):
+1. Keep the structure: source-specific code goes in `js/sources/<key>/`, shared behaviour in `js/core/` or `js/layers/`.
+   The core must not import from a source. See [Adding a source](#adding-a-source).
+2. No build step needed: plain ES modules, served as they are.
+3. Use only official, openly licensed data, queried live from the publisher, and credit it: add the dataset page,
+   metadata and licence to the source's `links`, and its credit to `attribution`.
+4. Test by serving the folder over http (e.g. `python3 -m http.server`) and checking the map, legend, filter,
+   Selected tab and Export tab, including the map figure, with the source switched on and off.
+   The browser console should show no errors.
+5. Your fork stays under the AGPL-3.0-or-later: keep the copyright and licence notices, and if you share your version
+   or run it as a website for others, publish its complete source code under the same licence. Please give it a
+   different name to make clear that it is a modified version of Geofig NL.
+
+If you fixed a bug in your fork, feel free to describe the fix in an issue :).
+
+## Licence
+
+Copyright (C) 2026 Despoina Kassandra Georgiadi
+
+Geofig NL is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public
+License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later
+version. It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied
+warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the [LICENSE](LICENSE) file for the full text.
+
+In short: you may use, change and share Geofig, also commercially. If you share a changed version, or run one as a
+website for others, you must publish its complete source code under the same licence and keep the copyright and
+licence notices.
+
+The licence covers the Geofig code only. The data shown keeps its own licences (CBS and 3DBAG: CC BY 4.0; BAG: public
+domain; background maps: see their credits), listed on the About page. CesiumJS is used under the Apache License 2.0.
