@@ -8,7 +8,7 @@
 //     scopes(): [{ key, label }],                   // where to take the items from ('view', 'nl-pc6', …)
 //     fieldSets?(): [{ key, label }],               // optional choice of attributes
 //     geometries?(): [{ key, label }],              // optional choice of geometry (first = default)
-//     options?(opts): [{ key, label, items: [{ key, label }] | null, placeholder? }]   // extra selects, e.g. a
+//     options?(opts): [{ key, label, items: [{ key, label }] | null, placeholder?, default? }]   // extra selects, e.g. a
 //                                                   // municipality; items null = still loading
 //     validate?(opts): string|null,                 // reason the export cannot start (e.g. nothing chosen)
 //     attach?({ refresh }),                         // called once; refresh() redraws the cards (after async loads)
@@ -17,7 +17,8 @@
 //     columns(opts): string[],                      // property names, in order (CSV header)
 //     fileName(opts): string,                       // without extension
 //     meta?(opts): object,                          // written as "geofig" member of the GeoJSON
-//     collect(opts, emit, progress, signal): Promise<void> }
+//     collect(opts, emit, progress, signal): Promise<void>    // row exports (GeoJSON / CSV)
+//     produce?(opts, progress, signal): Promise<{ blob, ext }> }  // or a ready-made file (e.g. the map figure)
 //        emit({ properties, geometry|null }) per row; progress(text); throw / check signal.aborted to stop.
 import { CONFIG } from '../config.js';
 import { NUM_FMT, esc, debounce } from '../util.js';
@@ -35,9 +36,10 @@ export function createExportPanel({ ui, bus }) {
   root.id = 'exp-block';
   root.innerHTML = `
     <h2>Export</h2>
+    <div id="exp-files"></div>
+    <label class="lbl" style="margin-top:12px">Tables (areas, buildings)</label>
     <p class="note" style="margin-top:0">Exports the attributes of the features (not their shapes, unless you choose a geometry). The active filter applies.</p>
-    <label class="lbl">Format</label>
-    <div class="seg" id="exp-format" role="radiogroup" aria-label="Export format">
+    <div class="seg" id="exp-format" role="radiogroup" aria-label="Table format">
       <button type="button" role="radio" data-fmt="geojson" aria-checked="true">GeoJSON</button>
       <button type="button" role="radio" data-fmt="csv" aria-checked="false">CSV</button>
     </div>
@@ -50,38 +52,41 @@ export function createExportPanel({ ui, bus }) {
     <p class="note">Files above ${CONFIG.EXPORT_MAX_MB} MB are refused: add a filter, pick fewer attributes or export in view.</p>`;
   ui.right.addTab('export', 'Export', root);
   const q = (s) => root.querySelector(s);
-  const cardsEl = q('#exp-cards'), msg = q('#exp-msg'), go = q('#exp-go'), cancel = q('#exp-cancel');
+  const cardsEl = q('#exp-cards'), filesEl = q('#exp-files'), msg = q('#exp-msg'), go = q('#exp-go'), cancel = q('#exp-cancel');
   const say = (t, kind = '') => { msg.textContent = t; msg.className = `exp-msg ${kind}`; };
 
   const select = (name, list, sel) => `<select data-k="${name}">${list.map((o) => `<option value="${o.key}"${o.key === sel ? ' selected' : ''}>${esc(o.label)}</option>`).join('')}</select>`;
   function optsOf(x) {
     let o = opts.get(x.key);
-    if (!o) { o = { on: true, scope: x.scopes()[0]?.key, fields: x.fieldSets?.()[0]?.key, geometry: x.geometries?.()[0]?.key }; opts.set(x.key, o); }
+    if (!o) { o = { on: x.defaultOn ?? true, scope: x.scopes()[0]?.key, fields: x.fieldSets?.()[0]?.key, geometry: x.geometries?.()[0]?.key }; opts.set(x.key, o); }
     return { ...o, format };
   }
+  // ready-made files (map figure) sit above the table format choice, which does not apply to them
   function render() {
-    if (!exporters.length) { cardsEl.innerHTML = '<p class="note">Nothing to export yet.</p>'; return; }
-    cardsEl.innerHTML = exporters.map((x) => {
-      const o = optsOf(x), av = x.available();
-      const row = (label, html) => `<label class="exp-row"><span>${label}</span>${html}</label>`;
-      return `<div class="exp-card${av.ok ? '' : ' off'}" data-key="${x.key}">
-        <label class="check exp-title"><input type="checkbox" data-k="on"${o.on ? ' checked' : ''}${av.ok ? '' : ' disabled'}> ${esc(x.label)}</label>
-        ${av.ok ? '' : `<p class="note exp-reason">${esc(av.reason || 'Not available right now.')}</p>`}
-        <div class="exp-opts"${av.ok ? '' : ' hidden'}>
-          ${x.scopes().length > 1 ? row('Area', select('scope', x.scopes(), o.scope)) : `<p class="note" style="margin:2px 0">${esc(x.scopes()[0]?.label || '')}</p>`}
-          ${(x.options?.(o) || []).map((sp) => row(esc(sp.label), sp.items
-            ? `<select data-k="${sp.key}"><option value="">${esc(sp.placeholder || 'Choose…')}</option>${sp.items.map((it) => `<option value="${esc(it.key)}"${it.key === o[sp.key] ? ' selected' : ''}>${esc(it.label)}</option>`).join('')}</select>`
-            : `<select disabled><option>${esc(sp.placeholder || 'Loading…')}</option></select>`)).join('')}
-          ${x.fieldSets ? row('Attributes', select('fields', x.fieldSets(), o.fields)) : ''}
-          ${x.geometries && format === 'geojson' ? row('Geometry', select('geometry', x.geometries(), o.geometry)) : ''}
-          ${x.warning?.(o) ? `<p class="exp-warn" role="note">⚠ ${esc(x.warning(o))}</p>` : ''}
-          <p class="note exp-note">${esc(x.note?.(o) || '')}</p>
-        </div>
-      </div>`;
-    }).join('');
+    const files = exporters.filter((x) => x.produce), tables = exporters.filter((x) => !x.produce);
+    filesEl.innerHTML = files.map(card).join('');
+    cardsEl.innerHTML = tables.length ? tables.map(card).join('') : '<p class="note">Nothing to export yet.</p>';
+  }
+  function card(x) {
+    const o = optsOf(x), av = x.available();
+    const row = (label, html) => `<label class="exp-row"><span>${label}</span>${html}</label>`;
+    return `<div class="exp-card${av.ok ? '' : ' off'}" data-key="${x.key}">
+      <label class="check exp-title"><input type="checkbox" data-k="on"${o.on ? ' checked' : ''}${av.ok ? '' : ' disabled'}> ${esc(x.label)}</label>
+      ${av.ok ? '' : `<p class="note exp-reason">${esc(av.reason || 'Not available right now.')}</p>`}
+      <div class="exp-opts"${av.ok ? '' : ' hidden'}>
+        ${x.scopes().length > 1 ? row('Area', select('scope', x.scopes(), o.scope)) : `<p class="note" style="margin:2px 0">${esc(x.scopes()[0]?.label || '')}</p>`}
+        ${(x.options?.(o) || []).map((sp) => row(esc(sp.label), sp.items
+          ? `<select data-k="${sp.key}">${sp.default === undefined ? `<option value="">${esc(sp.placeholder || 'Choose…')}</option>` : ''}${sp.items.map((it) => `<option value="${esc(it.key)}"${it.key === (o[sp.key] ?? sp.default) ? ' selected' : ''}>${esc(it.label)}</option>`).join('')}</select>`
+          : `<select disabled><option>${esc(sp.placeholder || 'Loading…')}</option></select>`)).join('')}
+        ${x.fieldSets ? row('Attributes', select('fields', x.fieldSets(), o.fields)) : ''}
+        ${x.geometries && format === 'geojson' ? row('Geometry', select('geometry', x.geometries(), o.geometry)) : ''}
+        ${x.warning?.(o) ? `<p class="exp-warn" role="note">⚠ ${esc(x.warning(o))}</p>` : ''}
+        <p class="note exp-note">${esc(x.note?.(o) || '')}</p>
+      </div>
+    </div>`;
   }
   const renderSoon = debounce(render, 250);
-  cardsEl.addEventListener('change', (e) => {
+  root.addEventListener('change', (e) => {
     const card = e.target.closest('.exp-card'); if (!card) return;
     const o = opts.get(card.dataset.key);
     const k = e.target.dataset.k;
@@ -105,6 +110,13 @@ export function createExportPanel({ ui, bus }) {
   };
   async function runOne(x, signal) {
     const o = optsOf(x);
+    if (x.produce) {   // ready-made file
+      const { blob, ext } = await x.produce(o, (t) => say(`${x.label}: ${t}`), signal);
+      if (signal.aborted) throw new DOMException('cancelled', 'AbortError');
+      if (blob.size > CONFIG.EXPORT_MAX_MB * 1048576) throw new TooLarge();
+      download(blob, `${x.fileName(o)}.${ext}`);
+      return { n: 1, mb: blob.size / 1048576, name: `${x.fileName(o)}.${ext}`, file: true };
+    }
     const cols = x.columns(o);
     const limit = CONFIG.EXPORT_MAX_MB * 1024 * 1024;
     const chunks = [];
@@ -127,12 +139,15 @@ export function createExportPanel({ ui, bus }) {
     if (format !== 'csv') push('\n]}\n');
     const ext = format === 'csv' ? 'csv' : 'geojson';
     const blob = new Blob(chunks, { type: format === 'csv' ? 'text/csv' : 'application/geo+json' });
+    download(blob, `${x.fileName(o)}.${ext}`);
+    return { n, mb: blob.size / 1048576, name: `${x.fileName(o)}.${ext}` };
+  }
+  function download(blob, name) {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `${x.fileName(o)}.${ext}`;
+    a.download = name;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-    return { n, mb: blob.size / 1048576, name: a.download };
   }
   go.addEventListener('click', async () => {
     const todo = exporters.filter((x) => optsOf(x).on && x.available().ok);
@@ -145,7 +160,7 @@ export function createExportPanel({ ui, bus }) {
       for (const x of todo) {
         try {
           const r = await runOne(x, running.signal);
-          done.push(`${r.name}: ${NUM_FMT.format(r.n)} features, ${r.mb < 0.1 ? '<0.1' : r.mb.toFixed(1)} MB`);
+          done.push(`${r.name}: ${r.file ? '' : `${NUM_FMT.format(r.n)} features, `}${r.mb < 0.1 ? '<0.1' : r.mb.toFixed(1)} MB`);
         } catch (e) {
           if (e instanceof TooLarge) { say(`${x.label}: file too large (over ${CONFIG.EXPORT_MAX_MB} MB). Add a filter, pick fewer attributes or export in view only.`, 'bad'); return; }
           throw e;

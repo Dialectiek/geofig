@@ -3,10 +3,10 @@
 //
 // A source is a plain object (see README.md):
 //   { key, title, sub,                       // header texts
+//     links?: [{ label, href }],             // dataset page, metadata, licence: shown at the top of the header body
+//     attribution?: string,                  // credit line used in exported figures
 //     check?(): Promise,                     // health check (rejects = offline); run at start and every minute
 //     mount?(body: HTMLElement),             // draw controls into the header body
-//     setEnabled?(enabled: boolean),         // react to the on/off switch (stop requests, hide layers)
-//     start?(): Promise|void }               // called once after all sources are mounted
 import { CONFIG } from './config.js';
 
 export function createSources({ ui, bus }) {
@@ -25,7 +25,9 @@ export function createSources({ ui, bus }) {
       box.classList.toggle('offline', st === 'offline');
       box.classList.toggle('disabled', st === 'disabled');
       box.querySelector('.src-state').textContent = st === 'checking' ? 'checking…' : st;
-      box.title = st === 'offline' ? 'This source cannot be reached right now; it is re-checked every minute.' : '';
+      const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      box.querySelector('.src-headrow').title = st === 'offline' ? `Could not be reached at ${t}; re-checked every minute.`
+        : st === 'online' ? `Reachable (checked ${t}); re-checked every minute.` : '';
     }
     bus.emit('source:state', { key, state: st, prev });
   }
@@ -58,6 +60,10 @@ export function createSources({ ui, bus }) {
       if (on) await check(src);
     });
     src.body = box.querySelector('.src-body');
+    if (src.links?.length) {
+      src.body.insertAdjacentHTML('beforeend', `<p class="src-links">${src.links.map((l) =>
+        `<a href="${l.href}" target="_blank" rel="noopener">${l.label}</a>`).join(' · ')}</p>`);
+    }
     setState(src.key, 'checking');
     src.mount?.(src.body);
     return src;

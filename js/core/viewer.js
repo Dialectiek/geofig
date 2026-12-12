@@ -31,9 +31,10 @@ export function createViewer({ Cesium, ui, bus }) {
   const requestRender = () => scene.requestRender();
 
   // ---------------------------------------------------------------- background map (+ "Map" block in the left panel)
-  let basemapKey = CONFIG.DEFAULT_BASEMAP;
+  let basemapKey = CONFIG.DEFAULT_BASEMAP, basemapCredit = '';
   function setBasemap(key, idx = 0) {
     basemapKey = key;
+    basemapCredit = '';
     viewer.imageryLayers.removeAll();
     const bm = BASEMAPS[key];
     if (bm.urls.length) {
@@ -41,6 +42,7 @@ export function createViewer({ Cesium, ui, bus }) {
         url: bm.urls[idx], tilingScheme: new Cesium.WebMercatorTilingScheme(), maximumLevel: 19,
         credit: bm.urls[idx] === OSM_URL ? '© OpenStreetMap contributors' : bm.credit,
       });
+      basemapCredit = bm.urls[idx] === OSM_URL ? '© OpenStreetMap contributors' : bm.credit;
       const started = Date.now();
       let errors = 0;
       provider.errorEvent.addEventListener(() => {
@@ -128,5 +130,26 @@ export function createViewer({ Cesium, ui, bus }) {
     });
   }
 
-  return { viewer, scene, requestRender, cameraHeight, cameraGround, viewArea, addPicker, mountBasemapControl, flyToPoint };
+  // Map image for figure export: render at `scale` × the screen resolution, let tiles settle (max ~4 s), read the canvas.
+  async function capture(scale = 1) {
+    const old = viewer.resolutionScale;
+    viewer.resolutionScale = old * scale;
+    const frame = () => new Promise((r) => requestAnimationFrame(r));
+    // in render-on-demand mode a frame is only drawn when requested; resize applies the new resolution
+    const draw = () => { viewer.resize(); scene.requestRender(); viewer.render(); };
+    const settled = () => scene.globe.tilesLoaded && scene.primitives._primitives.every((p) => !(p instanceof Cesium.Cesium3DTileset) || !p.show || p.tilesLoaded);
+    try {
+      for (let i = 0; i < 60; i++) { draw(); if (i > 2 && settled()) break; await frame(); }
+      draw();
+      const url = scene.canvas.toDataURL('image/png');   // synchronous: read before the browser clears the WebGL buffer
+      return await (await fetch(url)).blob();
+    } finally {
+      viewer.resolutionScale = old;
+      viewer.resize();
+      requestRender();
+    }
+  }
+
+  return { viewer, scene, requestRender, cameraHeight, cameraGround, viewArea, addPicker, mountBasemapControl, flyToPoint, capture,
+    basemapCredit: () => basemapCredit };
 }
