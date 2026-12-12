@@ -95,3 +95,11 @@ export const INDICATORS = [
 export const RAW_GROUP = 'All raw fields';
 export const SKIP_RAW = new Set(['id', 'postcode6', 'postcode', 'jaarcode', 'startdatum', 'einddatum', 'mediaan_inkomen_huishouden']);
 export const indicatorByKey = new Map(INDICATORS.map((d) => [d.key, d]));
+
+// Saved features (features.js) are indicators added at run time; these keep the list and the lookup in step.
+export function removeIndicator(key) {
+  const i = INDICATORS.findIndex((d) => d.key === key);
+  if (i >= 0) INDICATORS.splice(i, 1);
+  indicatorByKey.delete(key);
+}
+export function addIndicator(d) { removeIndicator(d.key); INDICATORS.push(d); indicatorByKey.set(d.key, d); }
