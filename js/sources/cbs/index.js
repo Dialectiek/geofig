@@ -403,8 +403,8 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
     body.append(o.yearSwitch.closest('.block'), o.indicator.closest('.block'), o.classify.closest('.block'));
     o.indicatorNote.insertAdjacentHTML('afterend', `<a href="#" id="feat-new" class="note">+ feature</a>
       <div id="feat-form" hidden>
-        <input type="search" id="feat-name" placeholder="name, e.g. seniors_per_child" aria-label="Feature name" autocomplete="off">
-        <input type="search" id="feat-formula" placeholder="formula" aria-label="Formula" autocomplete="off" spellcheck="false" style="margin-top:4px">
+        <input type="search" id="feat-name" placeholder="name, e.g. total_gas_m3" aria-label="Feature name" autocomplete="off">
+        <textarea id="feat-formula" rows="4" placeholder="formula, e.g. gemiddeld_gasverbruik_woning * aantal_woningen" aria-label="Formula" spellcheck="false" style="margin-top:4px;width:100%;box-sizing:border-box;font:inherit;padding:6px 8px;resize:vertical"></textarea>
         <button type="button" id="feat-save">Save</button> <button type="button" id="feat-cancel">Cancel</button>
         <p class="note" id="feat-msg">Fields as in the Expression tab · name[2020] = that year · + - * / ( ) · &gt; &lt; = AND OR NOT give 1/0</p>
       </div>`);
