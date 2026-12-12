@@ -30,9 +30,9 @@ function tokenize(src) {
   return toks;
 }
 
-// parse(text, known) -> { ast, names: Set, years: Set }; known = Set of allowed names (null = do not check).
+// parse(text, known) -> { ast, names: Set, years: Set, refs: [{ name, year }] (names with a year) }; known = Set of allowed names (null = do not check).
 export function parse(src, known = null) {
-  const toks = tokenize(src), names = new Set(), years = new Set();
+  const toks = tokenize(src), names = new Set(), years = new Set(), refs = [];
   let k = 0;
   const peek = () => toks[k], isOp = (...v) => peek()?.t === 'op' && v.includes(peek().v), isKw = (v) => peek()?.t === 'kw' && peek().v === v;
   const fail = (msg) => { throw { message: msg, pos: peek()?.pos ?? src.length }; };
@@ -49,7 +49,7 @@ export function parse(src, known = null) {
     if (t.t === 'num') { k++; return { num: t.v }; }
     if (t.t === 'name') {
       if (known && !known.has(t.v)) fail(`Unknown field “${t.v}”`);
-      k++; names.add(t.v); if (t.year) years.add(t.year);
+      k++; names.add(t.v); if (t.year) { years.add(t.year); refs.push({ name: t.v, year: t.year }); }
       return { name: t.v, year: t.year };
     }
     if (isOp('(')) { k++; const e = or(); if (!isOp(')')) fail('Missing “)”'); k++; return e; }
@@ -58,7 +58,7 @@ export function parse(src, known = null) {
   if (!toks.length) fail('Empty formula');
   const ast = or();
   if (k < toks.length) fail(`Unexpected “${peek().v}”`);
-  return { ast, names, years };
+  return { ast, names, years, refs };
 }
 
 // get(name, year) -> { s, v } for one area.

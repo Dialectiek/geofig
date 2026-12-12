@@ -141,6 +141,24 @@ export function createCbsExporter(c) {
       const gm = o.scope.startsWith('gm-') ? gmOf(o) : null;
       if (!yp && lv.key === 'pc6' && !gm) throw new Error('the API ignores the year filter, so a nationwide PC6 export would download every year; export in view instead');
       const bbox = gm ? `&bbox=${gm.bbox.map((v) => v.toFixed(5)).join(',')}` : '';
+      // Saved features that use other years (e.g. x[2020]): fetch those years for the same area first, keeping only
+      // the values the formulas use (year -> id -> name -> { s, v }).
+      const extra = new Map(), refs = c.featureRefs();
+      for (const y of new Set(refs.map((r) => r.year))) {
+        const names = [...new Set(refs.filter((r) => r.year === y).map((r) => r.name))], m = new Map();
+        extra.set(y, m);
+        let url = `${lv.api}?f=json&limit=${CBS.PAGE_LIMIT}${years.params(y)}${bbox}`;
+        for (let page = 0; url && page < NL_PAGES_MAX; page++) {
+          if (signal.aborted) return;
+          const fc = await net.fetchJSON(url, 'cbs', 60000);
+          for (const raw of fc.features || []) {
+            const p = raw.properties || {}, id = p[lv.idField] != null ? String(p[lv.idField]) : null;
+            if (id && Number(p.jaarcode) === y && !m.has(id)) m.set(id, c.snapshot({ id, level: lv.key, properties: p, geometry: raw.geometry }, names));
+          }
+          progress(`saved features: ${y} figures, ${NUM_FMT.format(m.size)} ${lv.label}…`);
+          url = (fc.links || []).find((l) => l.rel === 'next')?.href || null;
+        }
+      }
       const ids = new Set();   // a feature can come back on two pages
       let seen = 0, total = null;
       let next = `${lv.api}?f=json&limit=${CBS.PAGE_LIMIT}${yp}${bbox}`;
@@ -159,7 +177,7 @@ export function createCbsExporter(c) {
             if (!ctr || !pointInGeometry(ctr, gm.geometry)) continue;
           }
           seen++;
-          const f = { id, level: lv.key, properties: p, geometry: raw.geometry, _centroid: ctr };
+          const f = { id, level: lv.key, properties: p, geometry: raw.geometry, _centroid: ctr, _years: extra.size ? extra : null };
           if (filtered && !filter.passes('cbs', f)) continue;
           emit(row(f, o, fields, dy)); n++;
         }

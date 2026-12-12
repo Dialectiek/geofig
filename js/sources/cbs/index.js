@@ -43,12 +43,15 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
   const currentIndicator = () => indicatorFor(S.indicator);
   // Saved features (features.js): a field or indicator of area f, for the map's year or another loaded year.
   function valueOf(f, name, year, props) {
+    if (year != null && f._years) return f._years.get(year)?.get(f.id)?.get(name) || { s: 'discontinued' };   // export: fetched there
     const p = year == null ? props : LEVELS[f.level]?.data.get(year)?.get(f.id)?.properties;
     if (!p) return { s: 'discontinued' };   // that year is not loaded (yet), or the postcode did not exist then
     const ind = indicatorByKey.get(name);
     return ind ? ind.compute(p, f) : raw(name)(p);
   }
   const features = createFeatures({ valueOf });
+  // Values of the given names for one area of another year (the export fetches municipality / NL years itself).
+  const snapshot = (f, names) => new Map(names.map((n) => [n, valueOf({ ...f, _areaKm2: f.geometry ? featureMeta(f.geometry).areaKm2 : undefined }, n, null, f.properties)]));
   function evaluate(f, ind, levelKey) {
     if (years.isPending(S.year)) return { s: 'pending' };
     if (ind.levels && !ind.levels.includes(levelKey)) return { s: 'discontinued' };
@@ -356,7 +359,7 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
     el.indicator.innerHTML = indicatorOptionsHtml(S.indicator);
     showNote();
   }
-  const showNote = () => { el.indicatorNote.textContent = currentIndicator().note || ''; };
+  const showNote = () => { el.indicatorNote.textContent = currentIndicator().note || ''; };   // a saved feature: its formula
   function addRawFields(props) {
     S.rawFields = Object.keys(props).sort().filter((k) => {
       if (SKIP_RAW.has(k)) return false;
@@ -401,7 +404,10 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
     Object.assign(el, { yearSwitch: o.yearSwitch, yearNote: o.yearNote, indicator: o.indicator, indicatorNote: o.indicatorNote, classify: o.classify, palette: o.palette, lock: o.lock, opacity: o.opacity });
     // the year, indicator and spectrum/display blocks of index.html move into this header
     body.append(o.yearSwitch.closest('.block'), o.indicator.closest('.block'), o.classify.closest('.block'));
-    o.indicatorNote.insertAdjacentHTML('afterend', `<a href="#" id="feat-new" class="note">+ feature</a>
+    // Saved features get their own section in the left panel, between Data sources and Map.
+    const fb = ui.left.block('feat-block', 'Features');
+    fb.insertAdjacentHTML('beforeend', `<ul id="feat-list" style="list-style:none;margin:0 0 6px;padding:0"></ul>
+      <a href="#" id="feat-new">+ feature</a>
       <div id="feat-form" hidden>
         <input type="search" id="feat-name" placeholder="name, e.g. total_gas_m3" aria-label="Feature name" autocomplete="off">
         <textarea id="feat-formula" rows="4" placeholder="formula, e.g. gemiddeld_gasverbruik_woning * aantal_woningen" aria-label="Formula" spellcheck="false" style="margin-top:4px;width:100%;box-sizing:border-box;font:inherit;padding:6px 8px;resize:vertical"></textarea>
@@ -428,16 +434,31 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
     const q = (id) => body.querySelector(`#${id}`);
     el.reverse = q('reverse'); el.view = q('view-mode'); el.maxHeight = q('max-height'); el.maxHeightVal = q('max-height-val');
 
-    el.indicator.addEventListener('change', () => { S.indicator = el.indicator.value; unlockAll(); showNote(); recompute(); });
+    el.indicator.addEventListener('change', () => { S.indicator = el.indicator.value; unlockAll(); showNote(); renderFeatures(); recompute(); });
     // "+ feature": a named formula that becomes an indicator (features.js); saving selects it.
-    const fq = (id) => body.querySelector(`#${id}`), help = fq('feat-msg').textContent;
-    fq('feat-new').addEventListener('click', (e) => { e.preventDefault(); fq('feat-msg').textContent = help; fq('feat-form').hidden = false; fq('feat-name').focus(); });
+    const fq = (id) => fb.querySelector(`#${id}`), help = fq('feat-msg').textContent;
+    let editing = null;   // name of the feature being edited
+    const openForm = (ft) => { editing = ft?.name || null; fq('feat-name').value = ft?.name || ''; fq('feat-formula').value = ft?.formula || ''; fq('feat-msg').textContent = help; fq('feat-form').hidden = false; fq('feat-name').focus(); };
+    const renderFeatures = () => {   // one line per feature: name (click = colour the map by it) · edit · delete, formula below
+      fq('feat-list').innerHTML = features.list().map((x) => `<li data-name="${esc(x.name)}" style="margin:4px 0"><a href="#" data-f="show"${x.name === S.indicator ? ' style="font-weight:600"' : ''}>${esc(x.name)}</a> · <a href="#" data-f="edit">edit</a> · <a href="#" data-f="delete">delete</a><br><span class="note">${esc(x.formula)}</span></li>`).join('');
+    };
+    const featuresChanged = () => { unlockAll(); buildIndicatorSelect(); renderFeatures(); filter.refresh('cbs', { fields: true }); scheduleLoad(); recompute(); };
+    renderFeatures();
+    fq('feat-new').addEventListener('click', (e) => { e.preventDefault(); openForm(null); });
     fq('feat-cancel').addEventListener('click', () => { fq('feat-form').hidden = true; });
     fq('feat-save').addEventListener('click', () => {
-      const name = fq('feat-name').value.trim(), err = features.save(name, fq('feat-formula').value.trim(), S.rawFields);
+      const name = fq('feat-name').value.trim(), err = features.save(name, fq('feat-formula').value.trim(), S.rawFields, editing);
       if (err) { fq('feat-msg').textContent = err; return; }
       fq('feat-form').hidden = true;
-      S.indicator = name; unlockAll(); buildIndicatorSelect(); filter.refresh('cbs', { fields: true }); scheduleLoad(); recompute();
+      S.indicator = name; featuresChanged();
+    });
+    fq('feat-list').addEventListener('click', (e) => {
+      const a = e.target.closest('[data-f]'), ft = features.get(e.target.closest('li')?.dataset.name);
+      if (!a || !ft) return;
+      e.preventDefault();
+      if (a.dataset.f === 'show') { S.indicator = ft.name; unlockAll(); buildIndicatorSelect(); renderFeatures(); recompute(); }
+      else if (a.dataset.f === 'edit') openForm(ft);
+      else if (confirm(`Delete the feature “${ft.name}”?`)) { features.remove(ft.name); S.indicator = CBS.DEFAULT_INDICATOR; featuresChanged(); }
     });
     el.classify.addEventListener('change', () => { S.classify = el.classify.value; unlockAll(); recompute(); });
     el.palette.addEventListener('change', () => { S.palette = el.palette.value; unlockAll(); store.set('palette', S.palette); recompute(); });
@@ -501,7 +522,7 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
   });
 
   // ---------------------------------------------------------------- export
-  exporter?.addExporter(createCbsExporter({ LEVELS, S, L, years, net, filter, evaluate, currentStore, areaOf, passes, on }));
+  exporter?.addExporter(createCbsExporter({ LEVELS, S, L, years, net, filter, evaluate, currentStore, areaOf, passes, on, featureRefs: () => features.refs(), snapshot }));
 
   // ---------------------------------------------------------------- reactions
   bus.on('camera:moved', () => {

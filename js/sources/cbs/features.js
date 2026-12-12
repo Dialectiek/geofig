@@ -25,6 +25,8 @@ export function createFeatures({ valueOf }) {
     get: (name) => list.find((x) => x.name === name) || null,
     // Every year that a saved formula names, e.g. [2020, 2024] (those are loaded as well).
     years: () => [...new Set(list.flatMap((x) => { try { return [...parse(x.formula).years]; } catch { return []; } }))],
+    // Every name used with a year, e.g. [{ name: 'aantal_inwoners', year: 2020 }] (the export fetches those).
+    refs: () => list.flatMap((x) => { try { return parse(x.formula).refs; } catch { return []; } }),
     // Add or replace (`editing` = the old name). rawFields: the CBS field names (null = not known yet). Returns an error or null.
     save(name, formula, rawFields, editing = null) {
       if (!NAME.test(name)) return 'Name: lowercase letters, digits and _, starting with a letter.';
