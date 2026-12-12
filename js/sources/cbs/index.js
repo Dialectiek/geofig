@@ -8,12 +8,13 @@
 //   exporter           'cbs' (Export tab)
 //   store 'year'       the reference year for other layers (building year cut-off)
 import { CONFIG } from '../../core/config.js';
-import { NUM_FMT, debounce } from '../../core/util.js';
+import { NUM_FMT, debounce, esc } from '../../core/util.js';
 import { PALETTES, PALETTE_LABELS, buildScale } from '../../core/palettes.js';
 import { featureMeta, polygonsOf, bboxIntersects } from '../../core/geo.js';
 import { CBS, STATUS, PENDING_BW, createLevels, levelForHeight } from './config.js';
 import { createYears } from './years.js';
-import { codeStatus, INDICATORS, I, RAW_GROUP, SKIP_RAW, indicatorByKey } from './indicators.js';
+import { codeStatus, INDICATORS, I, RAW_GROUP, SKIP_RAW, indicatorByKey, raw } from './indicators.js';
+import { createFeatures } from './features.js';
 import { createAreaPrimitives } from './areas.js';
 import { legendHtml, distributionHtml, detailHtml, describe } from './panels.js';
 import { createCbsExporter } from './export.js';
@@ -40,6 +41,14 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
   const statusCss = (s) => (s === 'pending' && S.palette === 'gray' ? PENDING_BW : STATUS[s].css);
   const indicatorFor = (key) => indicatorByKey.get(key) || I(RAW_GROUP, key, key);
   const currentIndicator = () => indicatorFor(S.indicator);
+  // Saved features (features.js): a field or indicator of area f, for the map's year or another loaded year.
+  function valueOf(f, name, year, props) {
+    const p = year == null ? props : LEVELS[f.level]?.data.get(year)?.get(f.id)?.properties;
+    if (!p) return { s: 'discontinued' };   // that year is not loaded (yet), or the postcode did not exist then
+    const ind = indicatorByKey.get(name);
+    return ind ? ind.compute(p, f) : raw(name)(p);
+  }
+  const features = createFeatures({ valueOf });
   function evaluate(f, ind, levelKey) {
     if (years.isPending(S.year)) return { s: 'pending' };
     if (ind.levels && !ind.levels.includes(levelKey)) return { s: 'discontinued' };
@@ -116,12 +125,14 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
     const a = areaOf(level);
     if (!a) { updateProgress(); return; }
     const dy = years.dataYearFor(S.year);
-    for (const [tx, ty] of tilesInView(level, a)) {
-      const key = `${dy}|${tx}|${ty}`;
-      const st = level.tiles.get(key);
-      if (st === 'done' || st === 'loading') continue;
-      level.tiles.set(key, 'queued');
-      S.queue.push({ level, key, dy, tx, ty });
+    for (const y of [dy, ...features.years().filter((x) => x !== dy)]) {   // + other years saved features use (data only)
+      for (const [tx, ty] of tilesInView(level, a)) {
+        const key = `${y}|${tx}|${ty}`;
+        const st = level.tiles.get(key);
+        if (st === 'done' || st === 'loading') continue;
+        level.tiles.set(key, 'queued');
+        S.queue.push({ level, key, dy: y, tx, ty, extra: y !== dy });
+      }
     }
     S.total = S.queue.length + S.active;
     S.done = 0;
@@ -163,6 +174,7 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
   }
   function onTileLoaded(t, ids) {
     if (!ids.length) return;
+    if (t.extra) { scheduleRecompute(); return; }   // another year for a saved feature: nothing to draw
     t.level.prims.set(t.key, { level: t.level, dy: t.dy, ids, fill: null, fillFlat: null, outline: null, bars: null });
     scheduleRecompute();
   }
@@ -342,8 +354,9 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
   }
   function buildIndicatorSelect() {
     el.indicator.innerHTML = indicatorOptionsHtml(S.indicator);
-    el.indicatorNote.textContent = currentIndicator().note || '';
+    showNote();
   }
+  const showNote = () => { el.indicatorNote.textContent = currentIndicator().note || ''; };
   function addRawFields(props) {
     S.rawFields = Object.keys(props).sort().filter((k) => {
       if (SKIP_RAW.has(k)) return false;
@@ -388,6 +401,13 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
     Object.assign(el, { yearSwitch: o.yearSwitch, yearNote: o.yearNote, indicator: o.indicator, indicatorNote: o.indicatorNote, classify: o.classify, palette: o.palette, lock: o.lock, opacity: o.opacity });
     // the year, indicator and spectrum/display blocks of index.html move into this header
     body.append(o.yearSwitch.closest('.block'), o.indicator.closest('.block'), o.classify.closest('.block'));
+    o.indicatorNote.insertAdjacentHTML('afterend', `<a href="#" id="feat-new" class="note">+ feature</a>
+      <div id="feat-form" hidden>
+        <input type="search" id="feat-name" placeholder="name, e.g. seniors_per_child" aria-label="Feature name" autocomplete="off">
+        <input type="search" id="feat-formula" placeholder="formula" aria-label="Formula" autocomplete="off" spellcheck="false" style="margin-top:4px">
+        <button type="button" id="feat-save">Save</button> <button type="button" id="feat-cancel">Cancel</button>
+        <p class="note" id="feat-msg">Fields as in the Expression tab · name[2020] = that year · + - * / ( ) · &gt; &lt; = AND OR NOT give 1/0</p>
+      </div>`);
     el.palette.innerHTML = '';
     for (const [k, label] of Object.entries(PALETTE_LABELS)) el.palette.appendChild(new Option(label, k, false, k === S.palette));
     el.lock.closest('label').insertAdjacentHTML('afterend', '<label class="check"><input id="reverse" type="checkbox"> Reverse spectrum</label>');
@@ -408,7 +428,17 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
     const q = (id) => body.querySelector(`#${id}`);
     el.reverse = q('reverse'); el.view = q('view-mode'); el.maxHeight = q('max-height'); el.maxHeightVal = q('max-height-val');
 
-    el.indicator.addEventListener('change', () => { S.indicator = el.indicator.value; unlockAll(); el.indicatorNote.textContent = currentIndicator().note || ''; recompute(); });
+    el.indicator.addEventListener('change', () => { S.indicator = el.indicator.value; unlockAll(); showNote(); recompute(); });
+    // "+ feature": a named formula that becomes an indicator (features.js); saving selects it.
+    const fq = (id) => body.querySelector(`#${id}`), help = fq('feat-msg').textContent;
+    fq('feat-new').addEventListener('click', (e) => { e.preventDefault(); fq('feat-msg').textContent = help; fq('feat-form').hidden = false; fq('feat-name').focus(); });
+    fq('feat-cancel').addEventListener('click', () => { fq('feat-form').hidden = true; });
+    fq('feat-save').addEventListener('click', () => {
+      const name = fq('feat-name').value.trim(), err = features.save(name, fq('feat-formula').value.trim(), S.rawFields);
+      if (err) { fq('feat-msg').textContent = err; return; }
+      fq('feat-form').hidden = true;
+      S.indicator = name; unlockAll(); buildIndicatorSelect(); filter.refresh('cbs', { fields: true }); scheduleLoad(); recompute();
+    });
     el.classify.addEventListener('change', () => { S.classify = el.classify.value; unlockAll(); recompute(); });
     el.palette.addEventListener('change', () => { S.palette = el.palette.value; unlockAll(); store.set('palette', S.palette); recompute(); });
     el.reverse.addEventListener('change', () => { S.reverse = el.reverse.checked; unlockAll(); recompute(); });
