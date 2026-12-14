@@ -130,6 +130,15 @@ Please be patient, this is a passion/side project so review might (will) take ti
 
 If you fixed a bug in your fork, feel free to describe the fix in an issue :).
 
+## Contributors
+
+Work done in a fork and brought into Geofig is credited here, with the fork it came from and the pull request or
+commit that brought it in, so every contribution can be traced back to its source.
+
+| Contributor | Fork | Contribution | Brought in |
+|---|---|---|---|
+| [contractibletype](https://github.com/contractibletype) | [contractibletype/geofig](https://github.com/contractibletype/geofig) | Feature addition: expressions (own indicators from formulas, the Features block) | [#1](https://github.com/Dialectiek/geofig/pull/1), merge commit `31b821b`, December 2026 |
+
 ## Licence
 
 Copyright (C) 2026 Despoina Kassandra Georgiadi
