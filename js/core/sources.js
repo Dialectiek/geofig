@@ -40,9 +40,9 @@ export function createSources({ ui, bus }) {
   function register(src) {
     list.push(src);
     ui.left.sources.insertAdjacentHTML('beforeend', `
-      <div class="src" id="src-${src.key}">
+      <div class="src collapsed" id="src-${src.key}">
         <div class="src-headrow">
-          <button class="src-head" type="button" aria-expanded="true">
+          <button class="src-head" type="button" aria-expanded="false" title="Show or hide the settings of this source">
             <span class="src-dot"></span><span class="src-title">${src.title}</span><span class="src-sub">${src.sub || ''}</span><span class="src-state">checking…</span>
           </button>
           <label class="src-switch" title="Use this source (off = no requests, layer hidden)"><input type="checkbox" checked aria-label="Use ${src.title}"><span></span></label>
