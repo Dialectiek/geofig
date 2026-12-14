@@ -176,3 +176,12 @@ a{color:var(--fig-red)} a:hover{color:var(--fig-purple)}
 /* source links (dataset, metadata, licence) at the top of each source header body */
 .src-links{margin:0 0 8px;font-size:11.5px;line-height:1.5;color:#666}
 .src-links a{white-space:nowrap}
+/* info icons (ui.info): explanations out of view until hovered, focused or tapped */
+button.info-i{display:inline-flex;align-items:center;justify-content:center;flex:none;width:15px;height:15px;margin:0 0 0 5px;padding:0;border:1px solid #a7a7a7;border-radius:50%;background:transparent;color:#6f6f6f;font:italic 700 10px/1 Georgia,'Times New Roman',serif;text-transform:none;letter-spacing:0;cursor:help;vertical-align:1px}
+button.info-i:hover,button.info-i:focus-visible,button.info-i[aria-describedby]{border-color:var(--fig-purple);background:var(--fig-purple);color:#fff;outline:none}
+button.info-i[hidden]{display:none}
+.info-tip{position:fixed;z-index:10000;max-width:280px;padding:8px 10px;border-radius:6px;background:#2c0b35;color:#fff;font-size:12px;line-height:1.45;white-space:pre-line;box-shadow:0 4px 14px rgba(0,0,0,.25);pointer-events:none}
+.info-tip[hidden]{display:none}
+.lbl-row{display:flex;align-items:center;gap:0}
+.exp-title .info-i{margin-left:6px}
+.share-block{margin-top:18px;padding-top:12px;border-top:1px solid var(--border,#e5e5e5)}

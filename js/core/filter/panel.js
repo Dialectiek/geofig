@@ -28,6 +28,7 @@ import { activeRules, rulesPass, rulesToExpr, fxParse, fxEval, fxTokenize } from
 import { NUM_FMT, quantile, fmtShort, esc, debounce } from '../util.js';
 
 const SLIDER_STEPS = 1000;
+const HOW_TO = 'Builder: add a feature range and drag its handles; a handle at the end of a slider means open-ended. % ranges are percentiles of the areas loaded now, 123 ranges are actual values. Add more ranges with AND / OR.\n\nExpression: type conditions with fields, comparisons and AND / OR / NOT (see Syntax).\n\nMissing or suppressed values do not match. With no conditions everything is shown.';
 
 export function createFilterPanel({ ui }) {
   const targets = new Map();      // key -> { target, st: { kind, rules, expr, compiled, mode }, stats: Map, report }
@@ -38,12 +39,11 @@ export function createFilterPanel({ ui }) {
   root.className = 'block';
   root.id = 'flt-block';
   root.innerHTML = `
-    <h2>Filter</h2>
+    <h2 class="lbl-row">Filter${ui.info(HOW_TO, 'How filtering works')}</h2>
     <div id="flt-target-row" hidden><label class="lbl" for="flt-target">Filter on</label><select id="flt-target"></select></div>
     <div id="flt-ex-row" hidden>
-      <label class="lbl" for="flt-examples">Example questions</label>
+      <div class="lbl lbl-row"><label for="flt-examples">Example questions</label>${ui.info('', 'About this example')}</div>
       <select id="flt-examples"><option value="">Try an example…</option></select>
-      <p class="note" id="flt-ex-note" hidden></p>
     </div>
     <div class="seg flt-tabs" role="tablist">
       <button type="button" role="tab" data-kind="builder" aria-checked="true">Builder</button>
@@ -76,13 +76,12 @@ export function createFilterPanel({ ui }) {
         <option value="hide">Hide non-matching</option>
       </select>
       <span id="flt-count" class="flt-count"></span>
-    </div>
-    <p class="note" id="flt-note"></p>`;
+    </div>`;
   ui.right.addTab('filter', 'Filter', root, { first: true });
   const q = (sel) => root.querySelector(sel);
   const el = {
     targetRow: q('#flt-target-row'), target: q('#flt-target'), rows: q('#flt-rows'),
-    fx: q('#fx-input'), ac: q('#fx-ac'), msg: q('#fx-msg'), count: q('#flt-count'), note: q('#flt-note'), mode: q('#flt-mode'),
+    fx: q('#fx-input'), ac: q('#fx-ac'), msg: q('#fx-msg'), count: q('#flt-count'), info: q('h2 .info-i'), exInfo: q('#flt-ex-row .info-i'), mode: q('#flt-mode'),
   };
 
   const T = () => targets.get(current);
@@ -299,8 +298,7 @@ export function createFilterPanel({ ui }) {
       </div>`).join('') + `<div class="rc-add-row">
         <button type="button" class="rc-add" data-add="AND"><b>+</b> AND feature range</button>
         <button type="button" class="rc-add" data-add="OR"><b>+</b> OR feature range</button></div>`
-      : `<button type="button" class="rc-add rc-add-first" data-add="AND"><b>+</b> Add a feature range</button>
-         <p class="note" style="margin:6px 0 0">No conditions: everything is shown. Pick a feature and drag its range; add more with AND / OR.</p>`;
+      : '<button type="button" class="rc-add rc-add-first" data-add="AND"><b>+</b> Add a feature range</button>';
     let moved = false;
     for (const r of rules) { moved = computeRuleStats(r) || moved; updateCard(r); }
     if (moved) changed();
@@ -319,9 +317,9 @@ export function createFilterPanel({ ui }) {
     else if (st.kind === 'expr' && st.expr.trim() && !st.compiled) el.count.textContent = 'Expression invalid · filter off';
     else el.count.textContent = '';
     const hasOr = st.kind === 'builder' && activeRules(st.rules).some((r, i) => i > 0 && r.join === 'OR');
-    el.note.textContent = api.isOn(current)
-      ? `${target.note ? target.note() + ' ' : ''}Missing/suppressed values do not match.${st.kind === 'builder' ? ' A handle at the end of a slider means open-ended.' : ''}${hasOr ? ' AND is evaluated before OR: A AND B OR C = (A AND B) OR C (use the Expression tab for brackets).' : ''}`
-      : '';
+    // explanations live behind the (i) next to "Filter"
+    ui.setInfo(el.info, [HOW_TO, api.isOn(current) && target.note ? target.note() : '',
+      hasOr ? 'AND is evaluated before OR: A AND B OR C = (A AND B) OR C (use the Expression tab for brackets).' : ''].filter(Boolean).join('\n\n'));
   }
 
   // ---------------------------------------------------------------- expression editor
@@ -406,7 +404,7 @@ export function createFilterPanel({ ui }) {
     const ex = target.examples?.() || [];
     q('#flt-ex-row').hidden = !ex.length;
     q('#flt-examples').innerHTML = `<option value="">Try an example…</option>${ex.map((e, i) => `<option value="${i}">${esc(e.label)}</option>`).join('')}`;
-    q('#flt-ex-note').hidden = true;
+    ui.setInfo(el.exInfo, '');
     root.querySelectorAll('.flt-tabs button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.kind === st.kind)));
     q('#flt-builder').hidden = st.kind !== 'builder';
     q('#flt-expr').hidden = st.kind !== 'expr';
@@ -419,9 +417,7 @@ export function createFilterPanel({ ui }) {
     if (!ex) return;
     el.fx.value = ex.expr;
     setKind('expr');
-    const note = q('#flt-ex-note');
-    note.textContent = `${ex.why ? `${ex.why} ` : ''}Thresholds are examples: edit the expression to fit your question.`;
-    note.hidden = false;
+    ui.setInfo(el.exInfo, `${ex.label}: ${ex.why ? `${ex.why} ` : ''}Thresholds are examples: edit the expression to fit your question.`);
     e.target.value = '';
   });
   root.querySelectorAll('.flt-tabs button').forEach((b) => b.addEventListener('click', () => setKind(b.dataset.kind)));

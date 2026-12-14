@@ -1,4 +1,4 @@
-// Shared views ("Share" tab of the right panel): everything needed to see the same map in another browser,
+// Shared views ("Share this view", under the exports in the Export tab): everything needed to see the same map in another browser,
 // as a link (#view=…) or as a .json file. Nothing is uploaded: the state is packed into the link (or file) itself.
 //
 // Core saves the camera, the background map, which sources are on and every filter. Sources and layers add their
@@ -7,8 +7,6 @@
 //   get() returns plain JSON; set() applies it and may return notes for the user (e.g. "feature x skipped").
 // Parts are restored before the filters (filters may use fields a part defines, such as saved features) and the
 // camera last.
-import { esc } from './util.js';
-
 const VERSION = 1;
 const HASH = 'view=';
 const LINK_WARN = 8000;   // characters; longer links can be cut off by e-mail and chat apps
@@ -37,7 +35,7 @@ async function unpack(text) {
   return JSON.parse(new TextDecoder().decode(bytes));
 }
 
-export function createShare({ view, sources, filter, ui }) {
+export function createShare({ view, sources, filter, exporter, ui }) {
   const parts = new Map();   // key -> { get, set }
 
   // ---------------------------------------------------------------- collect / apply
@@ -118,31 +116,21 @@ export function createShare({ view, sources, filter, ui }) {
     }
   }
 
-  // ---------------------------------------------------------------- "Share" tab
-  const root = document.createElement('section');
-  root.className = 'block';
+  // ---------------------------------------------------------------- "Share" section, under the exports
+  const root = document.createElement('div');
+  root.className = 'share-block';
   root.id = 'share-block';
   root.innerHTML = `
-    <h2>Share this view</h2>
-    <p class="note" style="margin-top:0">Saves what you see now: map position, background map, data sources, year,
-      indicator, spectrum and display, filter, saved features and building colours. Everything is packed into the link
-      or file itself; nothing is uploaded.</p>
+    <h2 class="lbl-row">Share this view${ui.info('Saves what you see now: map position, background map, data sources, year, indicator, spectrum and display, filter, saved features and building colours. Everything is packed into the link or file itself; nothing is uploaded.\n\nTo open a shared view, open its link, or open its view file here. Saved features in a shared view are added to your own Features list. Percentage ranges in a filter are worked out from the areas loaded on your screen, and CBS may update its figures, so the selection can differ slightly from what the sender saw.')}</h2>
     <div class="flt-actions">
       <button id="sh-link" type="button" class="exp-go">Copy link</button>
-      <button id="sh-file" type="button">Download view file (.json)</button>
-    </div>
-    <input id="sh-out" type="text" readonly hidden aria-label="Link to this view" style="width:100%;box-sizing:border-box;margin-top:8px;font:inherit;font-size:12px;padding:5px 7px">
-    <p class="note" id="sh-msg"></p>
-    <h2 style="margin-top:16px">Open a shared view</h2>
-    <p class="note" style="margin-top:0">Open a shared link in your browser, or open a view file here.</p>
-    <div class="flt-actions">
-      <button id="sh-open" type="button">Open view file…</button>
+      <button id="sh-file" type="button" title="Save this view as a .json file">Download</button>
+      <button id="sh-open" type="button" title="Open a .json view file">Open file</button>
       <input id="sh-input" type="file" accept=".json,application/json" hidden>
     </div>
-    <p class="note">Saved features in a shared view are added to your own Features list. Percentage ranges in a
-      filter are worked out from the areas loaded on your screen, and CBS may update its figures, so the selection
-      can differ slightly from what the sender saw.</p>`;
-  ui.right.addTab('share', 'Share', root);
+    <input id="sh-out" type="text" readonly hidden aria-label="Link to this view" style="width:100%;box-sizing:border-box;margin-top:8px;font:inherit;font-size:12px;padding:5px 7px">
+    <p class="note" id="sh-msg" role="status"></p>`;
+  exporter.addSection(root);
   const q = (sel) => root.querySelector(sel);
   const out = q('#sh-out'), msg = q('#sh-msg');
 
@@ -152,7 +140,7 @@ export function createShare({ view, sources, filter, ui }) {
     let copied = false;
     try { await navigator.clipboard.writeText(url); copied = true; } catch { /* not allowed (e.g. not https): select it instead */ }
     if (!copied) { out.focus(); out.select(); }
-    msg.innerHTML = `${copied ? 'Link copied.' : 'Copy the link above (Ctrl+C / Cmd+C).'} ${esc(String(url.length))} characters.`
+    msg.textContent = (copied ? 'Link copied.' : 'Copy the link above (Ctrl+C / Cmd+C).')
       + (url.length > LINK_WARN ? ' This link is long and may be cut off in e-mail or chat: the view file is safer.' : '');
   });
   q('#sh-file').addEventListener('click', () => { download(); msg.textContent = 'View file downloaded.'; });

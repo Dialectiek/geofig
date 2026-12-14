@@ -25,7 +25,7 @@ export async function start() {
   const filter = createFilterPanel({ ui });
   const exporter = createExportPanel({ ui, bus });
   const figure = createFigureExporter({ view, sources, exporter });
-  const share = createShare({ view, sources, filter, ui });
+  const share = createShare({ view, sources, filter, exporter, ui });
   const ctx = { Cesium, bus, store, ui, sources, net, view, filter, exporter, figure, share };
   
   // Shared layers (used by several sources)

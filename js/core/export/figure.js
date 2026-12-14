@@ -162,7 +162,7 @@ export function createFigureExporter({ view, sources, exporter }) {
     defaultOn: false,
     label: 'Map figure (PNG)',
     available: () => ({ ok: true }),
-    scopes: () => [{ key: 'view', label: 'The current map view, with title, legend, active filter and credits.' }],
+    scopes: () => [{ key: 'view', label: 'The current map view.' }],
     options: () => [{ key: 'resolution', label: 'Resolution', default: '1x', items: [{ key: '1x', label: 'Screen' }, { key: '2x', label: 'Double (for print)' }] }],
     note: () => 'Contains the map only (no panels), with title, legend, active filter and data credits drawn in. Check that the credits fit your use.',
     columns: () => [],

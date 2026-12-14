@@ -8,7 +8,8 @@
 //   ui.details             the "Selected" tab: one owner at a time (area, building, …)
 //   ui.mapOverlay          top-left column on the map (badges, search)
 //   ui.status / ui.progress / ui.toast / ui.modal / ui.tooltip
-import { $ } from './util.js';
+//   ui.info(text) / ui.setInfo(btn, text)   an (i) icon: explanations stay out of view until hovered, focused or tapped
+import { $, esc } from './util.js';
 
 export function createUI({ bus }) {
   const mapWrap = $('map-wrap');
@@ -190,5 +191,51 @@ export function createUI({ bus }) {
   right.addTab('detail', 'Selected', det);
   details.clear();
 
-  return { left, right, legend, distribution, details, mapOverlay, mapWrap, status, progress, toast, modal, tooltip };
+  // ---------------------------------------------------------------- info icons
+  // Only what is needed stays in view; explanations sit behind an (i) next to the control they explain.
+  // ui.info(text) returns the HTML of the icon (hidden when text is empty); ui.setInfo(btn, text) changes its text.
+  const info = (text, label = 'More information') =>
+    `<button type="button" class="info-i" aria-label="${esc(label)}" data-tip="${esc(text || '')}"${text ? '' : ' hidden'}>i</button>`;
+  function setInfo(btn, text) {
+    if (!btn) return;
+    btn.dataset.tip = text || '';
+    btn.hidden = !text;
+    if (btn === tipFor) { if (text) showTip(btn); else hideTip(); }
+  }
+  const tip = document.createElement('div');
+  tip.id = 'info-tip'; tip.className = 'info-tip'; tip.setAttribute('role', 'tooltip'); tip.hidden = true;
+  document.body.appendChild(tip);
+  let tipFor = null;
+  function showTip(btn) {
+    if (!btn.dataset.tip) return;
+    tip.textContent = btn.dataset.tip;
+    tip.hidden = false;
+    tipFor?.removeAttribute('aria-describedby');
+    tipFor = btn; btn.setAttribute('aria-describedby', 'info-tip');
+    const r = btn.getBoundingClientRect(), m = 8, w = tip.offsetWidth, h = tip.offsetHeight;
+    const x = Math.min(Math.max(m, r.left + r.width / 2 - w / 2), innerWidth - w - m);
+    let y = r.bottom + 6;
+    if (y + h > innerHeight - m) y = r.top - h - 6;   // no room below: above the icon
+    tip.style.left = `${x}px`; tip.style.top = `${Math.max(m, y)}px`;
+  }
+  function hideTip() { tip.hidden = true; tipFor?.removeAttribute('aria-describedby'); tipFor = null; }
+  const iconOf = (e) => e.target.closest?.('.info-i');
+  document.addEventListener('mouseover', (e) => {
+    const b = iconOf(e);
+    if (b) showTip(b);
+    else if (tipFor && !tipFor.isConnected) hideTip();   // its panel was redrawn
+  });
+  document.addEventListener('mouseout', (e) => { const b = iconOf(e); if (b && b === tipFor && !b.contains(e.relatedTarget) && document.activeElement !== b) hideTip(); });
+  document.addEventListener('focusin', (e) => { const b = iconOf(e); if (b) showTip(b); });
+  document.addEventListener('focusout', (e) => { if (iconOf(e) === tipFor) hideTip(); });
+  // a tap shows it (touch screens); inside a <label> the click must not tick the checkbox
+  document.addEventListener('click', (e) => {
+    const b = iconOf(e);
+    if (!b) { if (tipFor) hideTip(); return; }
+    e.preventDefault(); e.stopPropagation(); showTip(b);
+  }, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && tipFor) hideTip(); });
+  document.addEventListener('scroll', () => { if (tipFor) hideTip(); }, true);
+
+  return { left, right, legend, distribution, details, mapOverlay, mapWrap, status, progress, toast, modal, tooltip, info, setInfo };
 }
