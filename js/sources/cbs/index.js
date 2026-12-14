@@ -440,9 +440,9 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
     const fq = (id) => fb.querySelector(`#${id}`), help = fq('feat-msg').textContent;
     let editing = null;   // name of the feature being edited
     const openForm = (ft) => { editing = ft?.name || null; fq('feat-name').value = ft?.name || ''; fq('feat-formula').value = ft?.formula || ''; fq('feat-msg').textContent = help; fq('feat-form').hidden = false; fq('feat-name').focus(); };
-    const renderFeatures = () => {   // one box per feature, styled like the data sources: name (click = colour the map by it), edit and delete, formula below; green dot = on the map
-      fq('feat-list').innerHTML = features.list().map((x) => `<div class="src${x.name === S.indicator ? ' online' : ''}" data-name="${esc(x.name)}"><div class="src-headrow">
-        <button type="button" class="src-head" data-f="show"><span class="src-dot"></span><span class="src-title">${esc(x.name)}</span></button>
+    const renderFeatures = () => {   // one box per feature, styled like the data sources: name (click = colour the map by it), edit and delete, formula below
+      fq('feat-list').innerHTML = features.list().map((x) => `<div class="src" data-name="${esc(x.name)}"><div class="src-headrow">
+        <button type="button" class="src-head" data-f="show"><span class="src-title">${esc(x.name)}</span></button>
         <span class="src-state" style="margin-right:10px;white-space:nowrap"><a href="#" data-f="edit">edit</a>&nbsp;&nbsp;<a href="#" data-f="delete">delete</a></span></div>
         <div class="src-body note" style="margin:0;overflow-wrap:anywhere">${esc(x.formula)}</div></div>`).join('');
     };
