@@ -162,7 +162,7 @@ export function createTdbagSource({ Cesium, bus, ui, sources, view, buildings })
     vals.sort((a, b) => a - b);
     return vals.length ? quantile(vals, 0.5) : undefined;
   }
-  const note = (t) => { if (el.note) el.note.textContent = t; };
+  const note = (t) => ui.setInfo(el.groundInfo, t);   // how the buildings were placed: behind the (i) next to auto height
   function updateGround() {
     if (!T.tileset) return;
     if (!T.autoGround) { T.groundShift = 0; note('Auto height off: buildings at their stored heights.'); applyOffset(); return; }
@@ -226,14 +226,13 @@ export function createTdbagSource({ Cesium, bus, ui, sources, view, buildings })
   // ---------------------------------------------------------------- source contract
   function mount(body) {
     body.insertAdjacentHTML('beforeend', `
-      <label class="lbl">Level of detail</label>
+      <div class="lbl lbl-row">Level of detail${ui.info('LoD 1.2 (blocks) is the lightest to load; LoD 1.3 adds roof height steps; LoD 2.2 has full roof shapes.', 'About level of detail')}</div>
       <div class="seg" id="bld-lod" role="radiogroup" aria-label="3DBAG level of detail">
         ${['lod12', 'lod13', 'lod22'].map((l) => `<button type="button" role="radio" data-lod="${l}" aria-checked="${l === T.lod}">LoD ${l[3]}.${l[4]}</button>`).join('')}
       </div>
-            <label class="check" style="margin-top:8px"><input id="bld-ground" type="checkbox" checked> Stand buildings on the map (auto height)</label>
-      <button type="button" class="link" id="bld-resnap">Snap again to this view</button>
-      <p class="note" id="bld-3d-note">Blocky LoD 1.2 is lightest; LoD 2.2 has full roof shapes.</p>`);
-    el.note = body.querySelector('#bld-3d-note');
+      <label class="check" style="margin-top:8px"><input id="bld-ground" type="checkbox" checked> Stand buildings on the map (auto height)${ui.info('', 'How the buildings were placed')}</label>
+      <button type="button" class="link" id="bld-resnap">Snap again to this view</button>`);
+    el.groundInfo = body.querySelector('#bld-ground').closest('label').querySelector('.info-i');
     body.querySelector('#bld-ground').addEventListener('change', (e) => { T.autoGround = e.target.checked; updateGround(); });
     body.querySelector('#bld-resnap').addEventListener('click', () => { T.groundMode = null; updateGround(); });
     body.querySelectorAll('#bld-lod button').forEach((btn) => btn.addEventListener('click', () => {

@@ -27,6 +27,13 @@ export function createFeatures({ valueOf }) {
     years: () => [...new Set(list.flatMap((x) => { try { return [...parse(x.formula).years]; } catch { return []; } }))],
     // Every name used with a year, e.g. [{ name: 'aantal_inwoners', year: 2020 }] (the export fetches those).
     refs: () => list.flatMap((x) => { try { return parse(x.formula).refs; } catch { return []; } }),
+    // Names a formula may use (built-in indicators and CBS fields; not other saved features).
+    isBuiltIn: (key) => BUILT_IN.has(key),
+    // Check a formula without saving it: null when fine, else { message, pos } (pos = character index).
+    check(formula, rawFields) {
+      try { parse(formula, rawFields ? new Set([...BUILT_IN, ...rawFields]) : null); return null; }
+      catch (e) { return { message: e.message || String(e), pos: e.pos ?? 0 }; }
+    },
     // Add or replace (`editing` = the old name). rawFields: the CBS field names (null = not known yet). Returns an error or null.
     save(name, formula, rawFields, editing = null) {
       if (!NAME.test(name)) return 'Name: lowercase letters, digits and _, starting with a letter.';

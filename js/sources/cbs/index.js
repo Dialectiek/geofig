@@ -9,6 +9,7 @@
 //   store 'year'       the reference year for other layers (building year cut-off)
 import { CONFIG } from '../../core/config.js';
 import { NUM_FMT, debounce, esc, fmtShort } from '../../core/util.js';
+import { attachAutocomplete } from '../../core/autocomplete.js';
 import { PALETTES, PALETTE_LABELS, buildScale, recolorScale, scaleLegendRows } from '../../core/palettes.js';
 import { featureMeta, polygonsOf, bboxIntersects } from '../../core/geo.js';
 import { CBS, STATUS, PENDING_BW, createLevels, levelForHeight } from './config.js';
@@ -418,7 +419,7 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
       <a href="#" id="feat-new">+ feature</a>
       <div id="feat-form" hidden>
         <input type="search" id="feat-name" placeholder="name, e.g. total_gas_m3" aria-label="Feature name" autocomplete="off">
-        <textarea id="feat-formula" rows="4" placeholder="formula, e.g. gemiddeld_gasverbruik_woning * aantal_woningen" aria-label="Formula" spellcheck="false" style="margin-top:4px;width:100%;box-sizing:border-box;font:inherit;padding:6px 8px;resize:vertical"></textarea>
+        <textarea id="feat-formula" rows="4" placeholder="formula, e.g. gemiddeld_gasverbruik_woning * aantal_woningen" aria-label="Formula" spellcheck="false" style="width:100%;box-sizing:border-box;padding:6px 8px;resize:vertical"></textarea>
         <button type="button" id="feat-save">Save</button> <button type="button" id="feat-cancel">Cancel</button>
         <p class="note" id="feat-msg">Fields as in the Expression tab · name[2020] = that year · + - * / ( ) · &gt; &lt; = AND OR NOT give 1/0</p>
       </div>`);
@@ -446,7 +447,35 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
     // "+ feature": a named formula that becomes an indicator (features.js); saving selects it.
     const fq = (id) => fb.querySelector(`#${id}`), help = fq('feat-msg').textContent;
     let editing = null;   // name of the feature being edited
-    const openForm = (ft) => { editing = ft?.name || null; fq('feat-name').value = ft?.name || ''; fq('feat-formula').value = ft?.formula || ''; fq('feat-msg').textContent = help; fq('feat-form').hidden = false; fq('feat-name').focus(); };
+    const openForm = (ft) => { editing = ft?.name || null; fq('feat-name').value = ft?.name || ''; fq('feat-formula').value = ft?.formula || ''; checkFormula(); fq('feat-form').hidden = false; fq('feat-name').focus(); };
+    // Live check while typing, like the Filter tab's Expression editor: ✓ Valid, or the error and where it is.
+    function checkFormula() {
+      const box = fq('feat-formula'), msg = fq('feat-msg'), src = box.value;
+      box.classList.remove('bad', 'good'); msg.className = 'note fx-msg';
+      if (!src.trim()) { msg.textContent = help; return; }
+      const err = features.check(src, S.rawFields);
+      if (!err) {
+        box.classList.add('good'); msg.classList.add('good');
+        msg.textContent = S.rawFields ? '✓ Valid' : '✓ Valid (field names are checked once data has loaded)';
+        return;
+      }
+      box.classList.add('bad'); msg.classList.add('bad');
+      const snippet = src.slice(Math.max(0, err.pos - 18), err.pos + 18).replace(/\n/g, ' ');
+      msg.textContent = `${err.message} (at character ${err.pos + 1}: …${snippet}…)`;
+    }
+    const checkSoon = debounce(checkFormula, 250);
+    fq('feat-formula').addEventListener('input', checkSoon);
+    // Suggestions while typing: CBS indicators and fields (formulas cannot use other saved features), AND / OR / NOT,
+    // and after "name[" the data years.
+    attachAutocomplete(fq('feat-formula'), {
+      items: () => [
+        ...INDICATORS.filter((d) => features.isBuiltIn(d.key)).map((d) => ({ k: d.key, d: `${d.label} · computed` })),
+        ...(S.rawFields || []).filter((k) => !indicatorByKey.has(k)).map((k) => ({ k, d: 'raw CBS field' })),
+        { k: 'AND', d: 'both are true (1 / 0)' }, { k: 'OR', d: 'either is true (1 / 0)' }, { k: 'NOT', d: 'the opposite (1 / 0)' },
+      ],
+      years: () => CBS.YEARS.map((y) => ({ y, d: years.info[y]?.published === false ? 'that year (not published yet)' : 'that year' })),
+      onAccept: checkFormula,
+    });
     const renderFeatures = () => {   // one box per feature, styled like the data sources: name (click = colour the map by it), edit and delete, formula below
       fq('feat-list').innerHTML = features.list().map((x) => `<div class="src" data-name="${esc(x.name)}"><div class="src-headrow">
         <button type="button" class="src-head" data-f="show"><span class="src-title">${esc(x.name)}</span></button>
@@ -459,7 +488,7 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
     fq('feat-cancel').addEventListener('click', () => { fq('feat-form').hidden = true; });
     fq('feat-save').addEventListener('click', () => {
       const name = fq('feat-name').value.trim(), err = features.save(name, fq('feat-formula').value.trim(), S.rawFields, editing);
-      if (err) { fq('feat-msg').textContent = err; return; }
+      if (err) { const m = fq('feat-msg'); m.textContent = err; m.className = 'note fx-msg bad'; return; }
       fq('feat-form').hidden = true;
       S.indicator = name; featuresChanged();
     });

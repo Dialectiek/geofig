@@ -185,3 +185,8 @@ button.info-i[hidden]{display:none}
 .lbl-row{display:flex;align-items:center;gap:0}
 .exp-title .info-i{margin-left:6px}
 .share-block{margin-top:18px;padding-top:12px;border-top:1px solid var(--border,#e5e5e5)}
+/* feature formula editor: same look as the Filter tab's Expression editor */
+#feat-formula{font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;border:1px solid #d6d6d0;border-radius:6px}
+#feat-formula.bad{border-color:#d93025}
+#feat-formula.good{border-color:#0aac23}
+#feat-form .fx-wrap{margin-top:4px}

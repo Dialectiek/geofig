@@ -26,6 +26,7 @@
 // API for shared views (share.js): filter.getState(key) / filter.setState(key, state)
 import { activeRules, rulesPass, rulesToExpr, fxParse, fxEval, fxTokenize } from './engine.js';
 import { NUM_FMT, quantile, fmtShort, esc, debounce } from '../util.js';
+import { attachAutocomplete } from '../autocomplete.js';
 
 const SLIDER_STEPS = 1000;
 const HOW_TO = 'Builder: add a feature range and drag its handles; a handle at the end of a slider means open-ended. % ranges are percentiles of the areas loaded now, 123 ranges are actual values. Add more ranges with AND / OR.\n\nExpression: type conditions with fields, comparisons and AND / OR / NOT (see Syntax).\n\nMissing or suppressed values do not match. With no conditions everything is shown.';
@@ -81,7 +82,7 @@ export function createFilterPanel({ ui }) {
   const q = (sel) => root.querySelector(sel);
   const el = {
     targetRow: q('#flt-target-row'), target: q('#flt-target'), rows: q('#flt-rows'),
-    fx: q('#fx-input'), ac: q('#fx-ac'), msg: q('#fx-msg'), count: q('#flt-count'), info: q('h2 .info-i'), exInfo: q('#flt-ex-row .info-i'), mode: q('#flt-mode'),
+    fx: q('#fx-input'), msg: q('#fx-msg'), count: q('#flt-count'), info: q('h2 .info-i'), exInfo: q('#flt-ex-row .info-i'), mode: q('#flt-mode'),
   };
 
   const T = () => targets.get(current);
@@ -323,45 +324,13 @@ export function createFilterPanel({ ui }) {
   }
 
   // ---------------------------------------------------------------- expression editor
-  function tokenAtCaret() {
-    const v = el.fx.value, c = el.fx.selectionStart;
-    let a = c;
-    while (a > 0 && /[A-Za-z0-9_]/.test(v[a - 1])) a--;
-    const before = v.slice(0, a);   // no autocomplete inside quoted text / regex
-    const quotes = (before.match(/"/g) || []).length + (before.match(/'/g) || []).length;
-    if (quotes % 2 === 1) return null;
-    return { start: a, end: c, text: v.slice(a, c) };
-  }
-  let acItems = [], acIndex = 0;
-  function candidates(prefix) {
-    const p = prefix.toLowerCase();
-    const items = [...T().target.completions(),
-      { k: 'AND', d: 'both conditions' }, { k: 'OR', d: 'either condition' }, { k: 'NOT', d: 'negate the next condition' }];
-    const starts = items.filter((x) => x.k.toLowerCase().startsWith(p));
-    const contains = items.filter((x) => !x.k.toLowerCase().startsWith(p) && (x.k.toLowerCase().includes(p) || x.d.toLowerCase().includes(p)));
-    return [...starts, ...contains].slice(0, 12);
-  }
-  function showAc() {
-    const tok = tokenAtCaret();
-    if (!tok || !tok.text || /^\d/.test(tok.text)) { hideAc(); return; }
-    acItems = candidates(tok.text);
-    if (!acItems.length || (acItems.length === 1 && acItems[0].k === tok.text)) { hideAc(); return; }
-    acIndex = 0;
-    el.ac.innerHTML = acItems.map((x, i) => `<li role="option" data-i="${i}" aria-selected="${i === 0}"><span class="k">${esc(x.k)}</span><span class="d">${esc(x.d)}</span></li>`).join('');
-    el.ac.hidden = false;
-  }
-  function hideAc() { el.ac.hidden = true; acItems = []; }
-  function acceptAc(i) {
-    const tok = tokenAtCaret(), item = acItems[i];
-    if (!tok || !item) return;
-    const v = el.fx.value, insert = item.k + ' ';
-    el.fx.value = v.slice(0, tok.start) + insert + v.slice(tok.end).replace(/^[A-Za-z0-9_]*\s?/, '');
-    const caret = tok.start + insert.length;
-    el.fx.setSelectionRange(caret, caret);
-    el.fx.focus();
-    hideAc();
-    applyExpr();
-  }
+  // suggestions while typing: shared with the feature formula editor (core/autocomplete.js)
+  attachAutocomplete(el.fx, {
+    items: () => [...T().target.completions(),
+      { k: 'AND', d: 'both conditions' }, { k: 'OR', d: 'either condition' }, { k: 'NOT', d: 'negate the next condition' }],
+    onAccept: () => applyExpr(),
+  });
+
   function applyExpr() {
     const { st, target } = T();
     const src = el.fx.value;
@@ -435,20 +404,7 @@ export function createFilterPanel({ ui }) {
   el.mode.addEventListener('change', () => { T().st.mode = el.mode.value; changed(); });
 
   const fxDebounced = debounce(applyExpr, 300);
-  el.fx.addEventListener('input', () => { showAc(); fxDebounced(); });
-  el.fx.addEventListener('click', showAc);
-  el.fx.addEventListener('blur', () => setTimeout(hideAc, 150));
-  el.fx.addEventListener('keydown', (e) => {
-    if (el.ac.hidden) return;
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault();
-      acIndex = (acIndex + (e.key === 'ArrowDown' ? 1 : -1) + acItems.length) % acItems.length;
-      el.ac.querySelectorAll('li').forEach((li, i) => li.setAttribute('aria-selected', String(i === acIndex)));
-      el.ac.children[acIndex]?.scrollIntoView({ block: 'nearest' });
-    } else if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); acceptAc(acIndex); }
-    else if (e.key === 'Escape') hideAc();
-  });
-  el.ac.addEventListener('mousedown', (e) => { const li = e.target.closest('li'); if (li) { e.preventDefault(); acceptAc(Number(li.dataset.i)); } });
+  el.fx.addEventListener('input', () => fxDebounced());
 
   const ruleOf = (node) => T().st.rules.find((r) => String(r.uid) === node.closest('[data-uid]')?.dataset.uid);
   el.rows.addEventListener('click', (e) => {

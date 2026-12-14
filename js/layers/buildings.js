@@ -124,22 +124,25 @@ export function createBuildingLayer({ Cesium, bus, store, ui, sources, view, exp
     html += `<div class="legend-row"><span class="sw" style="background:${BLD_SELECTED}"></span>Selected building</div>`;
     legendEl.innerHTML = html;
   }
+  // Why no buildings are drawn stays in view (short); details about the colouring go behind the (i).
   function renderNote() {
     if (!el.note) return;
-    let t;
+    let t = '', tip = '';
     const st = geometry?.status();
     if (!geometry) t = 'No building geometry source registered.';
     else if (!geomOn()) t = `${sources.get(geometry.sourceKey)?.title || geometry.sourceKey} source is switched off: no buildings.`;
-    else if (!B.enabled) t = 'Buildings are switched off.';
+    else if (!B.enabled) t = '';
     else if (st) t = st;
-    else if (!visible()) t = `Buildings appear when you zoom in to PC6 level (camera below ~${CONFIG.DETAIL_ZOOM_HEIGHT / 1000} km).`;
+    else if (!visible()) t = `Zoom in to PC6 level to see buildings (camera below ~${CONFIG.DETAIL_ZOOM_HEIGHT / 1000} km).`;
     else {
       const c = ctx();
       const own = c.def.provider?.note?.(c);
-      t = own || providers.map((p) => p !== c.def.provider && p.note?.(c)).find(Boolean) || '';
+      tip = own || providers.map((p) => p !== c.def.provider && p.note?.(c)).find(Boolean) || '';
     }
-    if (yearCut() !== null) t += ' Year filter: BAG only holds current buildings, so demolished ones are missing for earlier years.';
+    if (yearCut() !== null) tip += `${tip ? '\n\n' : ''}Year filter: BAG only holds current buildings, so demolished ones are missing for earlier years.`;
     el.note.textContent = t;
+    el.note.hidden = !t;
+    ui.setInfo(el.colorInfo, tip);
   }
   function renderDetail() {
     const s = B.selected;
@@ -205,11 +208,11 @@ export function createBuildingLayer({ Cesium, bus, store, ui, sources, view, exp
       <label class="lbl" for="bld-year" style="margin-top:8px">Built up to <b id="bld-year-val">all years</b></label>
       <input id="bld-year" type="range" min="1800" max="${NOW_YEAR}" step="1" value="${NOW_YEAR}">
       <label class="check"><input id="bld-year-cbs" type="checkbox"> Same as CBS data year</label>
-      <label class="lbl" for="bld-color" style="margin-top:8px">Colour buildings by</label>
+      <div class="lbl lbl-row" style="margin-top:8px"><label for="bld-color">Colour buildings by</label>${ui.info('', 'About the building colours')}</div>
       <select id="bld-color"></select>
-      <p class="note" id="bld-note"></p>`);
+      <p class="note" id="bld-note" hidden></p>`);
     const q = (id) => container.querySelector(`#${id}`);
-    Object.assign(el, { show: q('bld-show'), year: q('bld-year'), yearVal: q('bld-year-val'), yearCbs: q('bld-year-cbs'), color: q('bld-color'), note: q('bld-note') });
+    Object.assign(el, { show: q('bld-show'), year: q('bld-year'), yearVal: q('bld-year-val'), yearCbs: q('bld-year-cbs'), color: q('bld-color'), note: q('bld-note'), colorInfo: container.querySelector('#bld-color').previousElementSibling.querySelector('.info-i') });
     el.show.addEventListener('change', () => { B.enabled = el.show.checked; refresh(); });
     el.year.addEventListener('input', () => {
       const v = Number(el.year.value);

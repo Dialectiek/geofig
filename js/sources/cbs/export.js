@@ -96,9 +96,13 @@ export function createCbsExporter(c) {
       parts.push(`Files above ${CONFIG.EXPORT_MAX_MB} MB are refused.`);
       return parts.join(' ');
     },
-    note(o) {
+    status() {   // kept in view
       const f = filter.describe('cbs');
-      const parts = [f ? `Filter applies: ${f}` : 'No filter: all areas are exported.'];
+      return f ? `Filter applies: ${f}` : 'No filter: all areas are exported.';
+    },
+    note(o) {   // behind the (i)
+      const parts = ['Computed indicators are empty when suppressed for privacy, not yet published or not available; raw CBS fields keep the CBS codes (−99997 privacy, −99995 filled in later).'];
+      const f = filter.describe('cbs');
       if (years.isPending(S.year)) parts.push(`${S.year} is not published yet: values will be empty.`);
       if (o.scope !== 'view' && f && filter.fieldsUsed('cbs').length) parts.push('Percent ranges use the thresholds of the areas loaded now.');
       if (o.scope?.startsWith('gm-')) parts.push('A postcode belongs to the municipality when its centre lies inside the (generalised) municipal boundary.');
