@@ -61,6 +61,16 @@ export function buildScale(values, opts) {
   return { type: 'classes', breaks, colors: classColors, domain, norm, sig, min: sorted[0], max: sorted[sorted.length - 1], color: (v) => classColors[classOf(v)] };
 }
 
+/** The same scale (class breaks, domain) with other colours: used when the spectrum changes while the scale is locked. */
+export function recolorScale(scale, colors) {
+  if (scale?.type === 'continuous') return { ...scale, color: (v) => interp(colors, scale.norm(v)) };
+  if (scale?.type !== 'classes') return scale;
+  const k = scale.colors.length;
+  const classColors = k === colors.length ? colors : Array.from({ length: k }, (_, i) => interp(colors, k === 1 ? 0.5 : i / (k - 1)));
+  const classOf = (v) => { let i = 0; while (i < scale.breaks.length && v >= scale.breaks[i]) i++; return i; };
+  return { ...scale, colors: classColors, color: (v) => classColors[classOf(v)] };
+}
+
 /** Legend rows as data, for drawn legends such as the exported figure: { rows: [{ color, label }], gradient? }. */
 export function scaleLegendRows(scale, f, unit = '', gradientColors = null) {
   if (scale?.type === 'continuous') return { rows: [], gradient: { colors: gradientColors || [], from: `≤ ${f(scale.domain[0])}`, to: `≥ ${f(scale.domain[1])}${unit}` } };

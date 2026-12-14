@@ -9,7 +9,7 @@
 //   store 'year'       the reference year for other layers (building year cut-off)
 import { CONFIG } from '../../core/config.js';
 import { NUM_FMT, debounce, esc, fmtShort } from '../../core/util.js';
-import { PALETTES, PALETTE_LABELS, buildScale, scaleLegendRows } from '../../core/palettes.js';
+import { PALETTES, PALETTE_LABELS, buildScale, recolorScale, scaleLegendRows } from '../../core/palettes.js';
 import { featureMeta, polygonsOf, bboxIntersects } from '../../core/geo.js';
 import { CBS, STATUS, PENDING_BW, createLevels, levelForHeight } from './config.js';
 import { createYears } from './years.js';
@@ -38,7 +38,7 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
 
   // ---------------------------------------------------------------- values
   const palette = () => (S.reverse ? PALETTES[S.palette].slice().reverse() : PALETTES[S.palette]);
-  const statusCss = (s) => (s === 'pending' && S.palette === 'gray' ? PENDING_BW : STATUS[s].css);
+  const statusCss = (s) => (s === 'pending' && S.palette === 'gray' ? PENDING_BW : (STATUS[s] || STATUS.pending).css);
   const indicatorFor = (key) => indicatorByKey.get(key) || I(RAW_GROUP, key, key);
   const currentIndicator = () => indicatorFor(S.indicator);
   // Saved features (features.js): a field or indicator of area f, for the map's year or another loaded year.
@@ -153,7 +153,10 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
           t.level.tiles.delete(t.key);
           if (on()) ui.status(`CBS request failed (${e.message}). Move the map to retry. If this repeats, check network/CORS access to api.pdok.nl.`, true);
         })
-        .finally(() => { S.active--; S.done++; updateProgress(); pump(); });
+        .finally(() => {
+          S.active--; S.done++; updateProgress(); pump();
+          if (S.lock && !L().locked && !S.active && !S.queue.length) scheduleRecompute();   // a waiting lock can take hold now
+        });
     }
   }
   async function loadTile({ level, dy, tx, ty }) {
@@ -214,10 +217,13 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
       for (const [id, f] of data) { const ok = filter.passes('cbs', f); level.pass.set(id, ok); if (ok) n++; }
       filter.report('cbs', { matched: n, total: data.size });
     } else filter.refresh('cbs');
+    // Lock scale: the scale is frozen only once the areas in view have finished loading and it has values, so it
+    // never locks an empty or half-loaded scale. It stays locked across years (to compare them) and pans.
     if (S.lock && level.locked) level.scale = level.locked;
     else {
       level.scale = buildScale(values, { colors: palette(), classify: S.classify, domain: ind.domain });
-      if (S.lock) level.locked = level.scale;
+      const loaded = S.ready && !S.active && !S.queue.length && !years.isPending(S.year);
+      if (S.lock && loaded && level.scale.type !== 'empty') level.locked = level.scale;
     }
     for (const lv of Object.values(LEVELS)) {
       for (const entry of lv.prims.values()) {
@@ -380,8 +386,7 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
       b.setAttribute('aria-checked', String(y === S.year));
       b.innerHTML = `${y}<span class="badge">${info == null ? '…' : info.published ? (info.assumed ? 'assumed' : 'published') : 'not yet'}</span>`;
       b.addEventListener('click', () => {
-        S.year = y;
-        unlockAll();
+        S.year = y;   // a locked scale stays: the years are compared on the same classes
         buildYearSwitch(); scheduleLoad(); recompute(); notifyUnpublishedYear();
       });
       el.yearSwitch.appendChild(b);
@@ -399,6 +404,8 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
        It switches to colour automatically once ${S.year} appears in the API.`);
   }
   const unlockAll = () => { for (const lv of Object.values(LEVELS)) lv.locked = null; };
+  // spectrum or reverse changed: a locked scale keeps its class breaks and only gets the new colours
+  const recolorLocked = () => { for (const lv of Object.values(LEVELS)) if (lv.locked) lv.locked = recolorScale(lv.locked, palette()); };
 
   function mount(body) {
     const o = ui.left.original;
@@ -465,9 +472,10 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
       else if (confirm(`Delete the feature “${ft.name}”?`)) { features.remove(ft.name); S.indicator = CBS.DEFAULT_INDICATOR; featuresChanged(); }
     });
     el.classify.addEventListener('change', () => { S.classify = el.classify.value; unlockAll(); recompute(); });
-    el.palette.addEventListener('change', () => { S.palette = el.palette.value; unlockAll(); store.set('palette', S.palette); recompute(); });
-    el.reverse.addEventListener('change', () => { S.reverse = el.reverse.checked; unlockAll(); recompute(); });
-    el.lock.addEventListener('change', () => { S.lock = el.lock.checked; for (const lv of Object.values(LEVELS)) lv.locked = S.lock ? lv.scale : null; recompute(); });
+    el.palette.addEventListener('change', () => { S.palette = el.palette.value; recolorLocked(); store.set('palette', S.palette); recompute(); });
+    el.reverse.addEventListener('change', () => { S.reverse = el.reverse.checked; recolorLocked(); recompute(); });
+    // ticking Lock: recompute() locks each level's scale once its areas in view have loaded
+    el.lock.addEventListener('change', () => { S.lock = el.lock.checked; unlockAll(); recompute(); });
     el.opacity.addEventListener('input', () => { S.opacity = Number(el.opacity.value); recompute(); });
     el.view.addEventListener('change', () => { S.view = el.view.value; recompute(); });
     const showMax = () => { el.maxHeightVal.textContent = `(${el.maxHeight.value} m at PC6, ×${LEVELS.pc4.heightFactor} at PC4)`; };

@@ -19,7 +19,7 @@ export function legendHtml(c) {
   } else {
     html += '<p class="note" style="margin:0">No values loaded for this indicator in this year yet.</p>';
   }
-  if (S.lock) html += '<p class="note">Scale locked.</p>';
+  if (S.lock) html += `<p class="note">${level.locked ? 'Scale locked: other years and places use these same classes.' : 'Scale locks once the areas in view have loaded…'}</p>`;
   if (S.view !== 'flat' && !c.years.isPending(S.year) && scale?.domain) {
     html += `<p class="note">Height: ${f(scale.domain[0])} → 0 m, ${f(scale.domain[1])}${ind.unit} → ${NUM_FMT.format(S.maxHeight * level.heightFactor)} m.</p>`;
   }
