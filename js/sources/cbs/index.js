@@ -344,10 +344,11 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
   // ---------------------------------------------------------------- controls (in the CBS header)
   function indicatorOptionsHtml(selected) {
     const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
-    const groups = new Map();
+    const groups = new Map([['Saved features', []]]);   // saved features first
     for (const d of INDICATORS) { if (!groups.has(d.group)) groups.set(d.group, []); groups.get(d.group).push(d); }
     let html = '';
     for (const [g, list] of groups) {
+      if (!list.length) continue;
       html += `<optgroup label="CBS · ${esc(g)}">${list.map((d) => `<option value="${d.key}"${d.key === selected ? ' selected' : ''}>${esc(d.label)}</option>`).join('')}</optgroup>`;
     }
     if (S.rawFields?.length) {
@@ -406,7 +407,7 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
     body.append(o.yearSwitch.closest('.block'), o.indicator.closest('.block'), o.classify.closest('.block'));
     // Saved features get their own section in the left panel, between Data sources and Map.
     const fb = ui.left.block('feat-block', 'Features');
-    fb.insertAdjacentHTML('beforeend', `<ul id="feat-list" style="list-style:none;margin:0 0 6px;padding:0"></ul>
+    fb.insertAdjacentHTML('beforeend', `<div id="feat-list" style="margin-bottom:8px"></div>
       <a href="#" id="feat-new">+ feature</a>
       <div id="feat-form" hidden>
         <input type="search" id="feat-name" placeholder="name, e.g. total_gas_m3" aria-label="Feature name" autocomplete="off">
@@ -439,8 +440,11 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
     const fq = (id) => fb.querySelector(`#${id}`), help = fq('feat-msg').textContent;
     let editing = null;   // name of the feature being edited
     const openForm = (ft) => { editing = ft?.name || null; fq('feat-name').value = ft?.name || ''; fq('feat-formula').value = ft?.formula || ''; fq('feat-msg').textContent = help; fq('feat-form').hidden = false; fq('feat-name').focus(); };
-    const renderFeatures = () => {   // one line per feature: name (click = colour the map by it) · edit · delete, formula below
-      fq('feat-list').innerHTML = features.list().map((x) => `<li data-name="${esc(x.name)}" style="margin:4px 0"><a href="#" data-f="show"${x.name === S.indicator ? ' style="font-weight:600"' : ''}>${esc(x.name)}</a> · <a href="#" data-f="edit">edit</a> · <a href="#" data-f="delete">delete</a><br><span class="note">${esc(x.formula)}</span></li>`).join('');
+    const renderFeatures = () => {   // one box per feature, styled like the data sources: name (click = colour the map by it), edit and delete, formula below; green dot = on the map
+      fq('feat-list').innerHTML = features.list().map((x) => `<div class="src${x.name === S.indicator ? ' online' : ''}" data-name="${esc(x.name)}"><div class="src-headrow">
+        <button type="button" class="src-head" data-f="show"><span class="src-dot"></span><span class="src-title">${esc(x.name)}</span></button>
+        <span class="src-state" style="margin-right:10px;white-space:nowrap"><a href="#" data-f="edit">edit</a>&nbsp;&nbsp;<a href="#" data-f="delete">delete</a></span></div>
+        <div class="src-body note" style="margin:0;overflow-wrap:anywhere">${esc(x.formula)}</div></div>`).join('');
     };
     const featuresChanged = () => { unlockAll(); buildIndicatorSelect(); renderFeatures(); filter.refresh('cbs', { fields: true }); scheduleLoad(); recompute(); };
     renderFeatures();
@@ -453,7 +457,7 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
       S.indicator = name; featuresChanged();
     });
     fq('feat-list').addEventListener('click', (e) => {
-      const a = e.target.closest('[data-f]'), ft = features.get(e.target.closest('li')?.dataset.name);
+      const a = e.target.closest('[data-f]'), ft = features.get(e.target.closest('[data-name]')?.dataset.name);
       if (!a || !ft) return;
       e.preventDefault();
       if (a.dataset.f === 'show') { S.indicator = ft.name; unlockAll(); buildIndicatorSelect(); renderFeatures(); recompute(); }
