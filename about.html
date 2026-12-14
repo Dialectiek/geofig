@@ -95,19 +95,22 @@
     <section>
       <h2>How to use it</h2>
 
+      <h3>Help and the tour</h3>
+      <p>Click <b>Help</b> at the top right of the left panel for a short guided tour: it shows each part of the screen in turn, from looking around to filtering, building features, exporting and sharing. An <b>(i)</b> next to a control explains it: hover over it, or tap it on a touch screen.</p>
+
       <h3>Navigating</h3>
       <ul>
         <li><b>Move:</b> drag with the left mouse button. <b>Zoom:</b> scroll, or drag with the right mouse button. <b>Tilt and rotate:</b> drag with the middle mouse button, or hold Ctrl and drag.</li>
         <li><b>Search:</b> type a postcode, place or municipality in the box at the top left of the map and press Go.</li>
         <li><b>Reset view:</b> the button next to the globe icon (top right of the map) brings the whole Netherlands back into view. The globe icon switches between 3D, 2D and a flat 2.5D view.</li>
         <li><b>Levels:</b> zoomed out you see PC4 areas (4-digit postcodes); below about 9 km camera height the map switches to PC6 (full postcodes). The badge at the top left tells you which one is on screen. Buildings appear only at PC6 level, to keep the map light.</li>
-        <li><b>Sources:</b> each source in the left panel (CBS, BAG, 3DBAG) has a switch. Switched off, it makes no requests at all. A gray title means the source is offline or switched off.</li>
+        <li><b>Sources:</b> each source in the left panel (CBS, BAG, 3DBAG) has a switch. Switched off, it makes no requests at all. A gray title means the source is offline or switched off. Click a source's name to open or fold its settings; they start folded.</li>
         <li><b>Details:</b> click an area or a building. Its values appear in the <i>Selected</i> tab of the right panel (open it with the button at the top right if it is closed).</li>
       </ul>
 
       <h3>Visualisations</h3>
       <ul>
-        <li><b>Data year and indicator:</b> under the CBS header. Years that CBS has not published yet are drawn in gray.</li>
+        <li><b>Data year and indicator:</b> under the CBS header (click <i>CBS</i> to open it). Years that CBS has not published yet are drawn in gray.</li>
         <li><b>Classification:</b> quantiles (7 classes with equal counts), equal intervals, or a continuous scale.</li>
         <li><b>Spectrum:</b> Fig (default), Fig colour-blind safe, Magma, Viridis and others. You can reverse it, and lock the scale so the colours stay the same while you move around or change years.</li>
         <li><b>View:</b> flat polygons, extruded polygons, or hexagon bars, where the height shows the value. <i>Max height</i> sets how tall the highest value is drawn.</li>
@@ -139,9 +142,23 @@
       </table>
       <p>A missing or suppressed value makes a comparison false. <i>→ Expression</i> turns a Builder filter into text, so you can refine it further.</p>
 
+      <h3>Your own indicators (Features)</h3>
+      <p>Under <i>Features</i> in the left panel, <i>+ feature</i> lets you make a new indicator from a formula. Give it a name and type the formula; field names are suggested as you type, and the box tells you right away whether the formula is valid or where the mistake is.</p>
+      <pre><code>gemiddeld_gasverbruik_woning * aantal_woningen</code></pre>
+      <p class="ex">Total gas use of an area: the average per dwelling times the number of dwellings.</p>
+      <pre><code>aantal_inwoners - aantal_inwoners[2021]</code></pre>
+      <p class="ex">Change in residents since 2021: type <code>[</code> after a name and pick another year.</p>
+      <table>
+        <tr><th>Write</th><th>Means</th></tr>
+        <tr><td><code>+ - * / ( )</code></td><td>calculate with CBS fields, indicators and numbers</td></tr>
+        <tr><td><code>name[2021]</code></td><td>the value of that field in another year</td></tr>
+        <tr><td><code>&gt; &lt; = AND OR NOT</code></td><td>conditions, giving 1 (true) or 0 (false)</td></tr>
+      </table>
+      <p>A saved feature appears in the <i>Indicator</i> menu, can be filtered on and exported, and is kept in your browser. Click its name to colour the map by it; use <i>edit</i> or <i>delete</i> to change it. A formula can use CBS fields and the built-in indicators, but not other saved features.</p>
+
       <h3>Exporting</h3>
       <ol>
-        <li>Open the <i>Export</i> tab and choose <b>GeoJSON</b> or <b>CSV</b>.</li>
+        <li>Open the <i>Export &amp; Share</i> tab and choose <b>GeoJSON</b> or <b>CSV</b>.</li>
         <li>For CBS areas, choose the <b>area</b>: what is in view, one <b>municipality</b> (PC6 or PC4), or the whole Netherlands (PC4 or PC6).</li>
         <li>Choose the <b>attributes</b>: the computed indicators, only the map indicator plus your filter fields, or everything including the raw CBS fields.</li>
         <li>Choose the <b>geometry</b>: none (postcode and values only, the default), a centroid point, or the postcode polygon.</li>
@@ -151,6 +168,10 @@
       <p><b>Map figure.</b> Tick <i>Map figure (PNG)</i> to save the current view as an image, with the title, legend, active filter and data credits drawn in. Choose <i>Double</i> resolution for print.</p>
       <p class="ex">Example: filter <code>aantal_inwoners &gt; 300 AND pct_benefits &gt;= 10</code>, choose Municipality · PC6 · Alkmaar, attributes "map indicator + filter fields", geometry none, and you get a small table of exactly those postcodes in Alkmaar.</p>
       <p>Exporting the whole country or with polygons can produce very large files; the export card warns you, and files above 200 MB are refused. Add a filter, pick fewer attributes or export a smaller area.</p>
+
+      <h3>Sharing a view</h3>
+      <p>Under <i>Share this view</i> in the <i>Export &amp; Share</i> tab, <b>Copy link</b> gives a link to exactly what you see: the map position, background map, data sources, year, indicator, spectrum and display, filter, your saved features and the building colours. <b>Download</b> saves the same view as a small file, and <b>Open file</b> opens one. Everything is packed into the link or file itself; nothing is uploaded.</p>
+      <p>Whoever opens it sees the same map. Saved features in a shared view are added to their own Features list (if they already have one with the same name, Geofig asks which to keep). Percentage ranges in a filter are worked out from the areas loaded on their screen, and CBS may update its figures, so the selection can differ slightly.</p>
     </section>
 
     <section>
