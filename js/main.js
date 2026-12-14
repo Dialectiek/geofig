@@ -14,6 +14,7 @@ import { createBagSource } from './sources/bag/index.js';
 import { createTdbagSource } from './sources/3dbag/index.js';
 import { createFigureExporter } from './core/export/figure.js';
 import { createShare } from './core/share.js';
+import { createTour } from './core/tour.js';
 
 export async function start() {
   const Cesium = window.Cesium;
@@ -26,7 +27,8 @@ export async function start() {
   const exporter = createExportPanel({ ui, bus });
   const figure = createFigureExporter({ view, sources, exporter });
   const share = createShare({ view, sources, filter, exporter, ui });
-  const ctx = { Cesium, bus, store, ui, sources, net, view, filter, exporter, figure, share };
+  const tour = createTour({ ui });     // "Tour" under the logo; sources add their own steps
+  const ctx = { Cesium, bus, store, ui, sources, net, view, filter, exporter, figure, share, tour };
   
   // Shared layers (used by several sources)
   const buildings = createBuildingLayer(ctx);
