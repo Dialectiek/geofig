@@ -30,7 +30,7 @@ const BLD_SELECTED = '#ffd400';
 const NOW_YEAR = new Date().getFullYear();
 const PLAIN = { key: 'none', label: 'Plain (no colouring)', type: 'none' };
 
-export function createBuildingLayer({ Cesium, bus, store, ui, sources, view, exporter, figure }) {
+export function createBuildingLayer({ Cesium, bus, store, ui, sources, view, exporter, figure, share }) {
   const B = { enabled: true, color: 'bouwjaar', yearCut: null, yearFromCbs: false, scale: null, cats: null, selected: null };
   let geometry = null;
   const providers = [];
@@ -221,6 +221,19 @@ export function createBuildingLayer({ Cesium, bus, store, ui, sources, view, exp
     buildColorSelect();
     showYear();
     renderNote();
+
+    // Shared views (core/share.js): show buildings, "built up to" year and the colouring.
+    share?.add('buildings', {
+      get: () => ({ enabled: B.enabled, color: B.color, yearCut: B.yearCut, yearFromCbs: B.yearFromCbs }),
+      set(s) {
+        if (typeof s.enabled === 'boolean') { B.enabled = s.enabled; el.show.checked = s.enabled; }
+        if (typeof s.color === 'string') { B.color = s.color; buildColorSelect(); }   // an attribute that is not loaded yet is picked once it is
+        B.yearCut = Number.isInteger(s.yearCut) && s.yearCut >= 1800 && s.yearCut < NOW_YEAR ? s.yearCut : null;
+        el.year.value = String(B.yearCut ?? NOW_YEAR);
+        if (typeof s.yearFromCbs === 'boolean') { B.yearFromCbs = s.yearFromCbs; el.yearCbs.checked = s.yearFromCbs; el.year.disabled = s.yearFromCbs; }
+        showYear(); recolorSoon(); refreshSoon();
+      },
+    });
   }
 
   // ---------------------------------------------------------------- legend for the exported map figure

@@ -13,6 +13,7 @@ import { createCbsSource } from './sources/cbs/index.js';
 import { createBagSource } from './sources/bag/index.js';
 import { createTdbagSource } from './sources/3dbag/index.js';
 import { createFigureExporter } from './core/export/figure.js';
+import { createShare } from './core/share.js';
 
 export async function start() {
   const Cesium = window.Cesium;
@@ -24,7 +25,8 @@ export async function start() {
   const filter = createFilterPanel({ ui });
   const exporter = createExportPanel({ ui, bus });
   const figure = createFigureExporter({ view, sources, exporter });
-  const ctx = { Cesium, bus, store, ui, sources, net, view, filter, exporter, figure };
+  const share = createShare({ view, sources, filter, ui });
+  const ctx = { Cesium, bus, store, ui, sources, net, view, filter, exporter, figure, share };
   
   // Shared layers (used by several sources)
   const buildings = createBuildingLayer(ctx);
@@ -38,6 +40,8 @@ export async function start() {
 
   view.mountBasemapControl(ui.left.block('map-block', 'Map'));
   mountSearch(ctx);                    // on the map, under the source badges
+
+  await share.restoreFromUrl();        // a shared link (#view=…): apply it before the sources start loading
 
   const started = sources.all().map((s) => Promise.resolve().then(() => s.start?.()).catch((e) => console.error(`[${s.key}] start failed`, e)));
   await sources.checkAll();

@@ -31,7 +31,7 @@ export function createViewer({ Cesium, ui, bus }) {
   const requestRender = () => scene.requestRender();
 
   // ---------------------------------------------------------------- background map (+ "Map" block in the left panel)
-  let basemapKey = CONFIG.DEFAULT_BASEMAP, basemapCredit = '';
+  let basemapKey = CONFIG.DEFAULT_BASEMAP, basemapCredit = '', basemapSelect = null;
   function setBasemap(key, idx = 0) {
     basemapKey = key;
     basemapCredit = '';
@@ -60,7 +60,14 @@ export function createViewer({ Cesium, ui, bus }) {
     container.insertAdjacentHTML('beforeend', `
       <label class="lbl" for="basemap">Background map</label>
       <select id="basemap">${Object.entries(BASEMAPS).map(([k, b]) => `<option value="${k}"${k === basemapKey ? ' selected' : ''}>${b.label}</option>`).join('')}</select>`);
-    container.querySelector('#basemap').addEventListener('change', (e) => setBasemap(e.target.value));
+    basemapSelect = container.querySelector('#basemap');
+    basemapSelect.addEventListener('change', (e) => setBasemap(e.target.value));
+  }
+  // for shared views (share.js): switch to a background map by key, keeping the menu in step
+  function useBasemap(key) {
+    if (!BASEMAPS[key] || key === basemapKey) return;
+    setBasemap(key);
+    if (basemapSelect) basemapSelect.value = key;
   }
   setBasemap(basemapKey);
 
@@ -81,6 +88,23 @@ export function createViewer({ Cesium, ui, bus }) {
     return { ...boxAround(g.lon, g.lat, rKm), center: g, rKm };
   }
   viewer.camera.moveEnd.addEventListener(() => bus.emit('camera:moved', { height: cameraHeight(), ground: cameraGround() }));
+  // Camera position and angles, for shared views (share.js): degrees and metres, angles in radians.
+  function cameraState() {
+    const c = viewer.camera, p = c.positionCartographic, r = (v, d) => Number(v.toFixed(d));
+    const ang = (a) => { const t = Math.atan2(Math.sin(a), Math.cos(a)); return Math.abs(t) < 1e-4 ? 0 : r(t, 4); };   // -π..π, 2π → 0
+    return { lon: r(Cesium.Math.toDegrees(p.longitude), 6), lat: r(Cesium.Math.toDegrees(p.latitude), 6), h: r(p.height, 1),
+      heading: ang(c.heading), pitch: ang(c.pitch), roll: ang(c.roll) };
+  }
+  function setCamera(s, fly = false) {
+    const ok = (v) => typeof v === 'number' && Number.isFinite(v);
+    if (!s || ![s.lon, s.lat, s.h].every(ok)) return;
+    const opts = { destination: Cesium.Cartesian3.fromDegrees(s.lon, s.lat, s.h),
+      orientation: { heading: ok(s.heading) ? s.heading : 0, pitch: ok(s.pitch) ? s.pitch : -Math.PI / 2, roll: ok(s.roll) ? s.roll : 0 } };
+    if (fly) { viewer.camera.flyTo({ ...opts, duration: 1.2 }); return; }   // moveEnd follows when the flight ends
+    viewer.camera.setView(opts);
+    requestRender();
+    bus.emit('camera:moved', { height: cameraHeight(), ground: cameraGround() });
+  }
 
   // ---------------------------------------------------------------- reset view (next to the 3D / 2D / Columbus picker)
   (() => {
@@ -151,5 +175,5 @@ export function createViewer({ Cesium, ui, bus }) {
   }
 
   return { viewer, scene, requestRender, cameraHeight, cameraGround, viewArea, addPicker, mountBasemapControl, flyToPoint, capture,
-    basemapCredit: () => basemapCredit };
+    basemapCredit: () => basemapCredit, basemap: () => basemapKey, useBasemap, cameraState, setCamera };
 }

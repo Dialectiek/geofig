@@ -19,7 +19,7 @@ import { createAreaPrimitives } from './areas.js';
 import { legendHtml, distributionHtml, detailHtml, describe } from './panels.js';
 import { createCbsExporter } from './export.js';
 
-export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, filter, exporter, figure }) {
+export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, filter, exporter, figure, share }) {
   const LEVELS = createLevels();
   const years = createYears({ net, api: LEVELS.pc6.api });
   const S = {
@@ -474,6 +474,41 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
     showMax();
     el.maxHeight.addEventListener('input', showMax);
     el.maxHeight.addEventListener('change', () => { S.maxHeight = Number(el.maxHeight.value); if (S.view !== 'flat') recompute(); });
+
+    // Shared views (core/share.js): year, indicator, classification, spectrum, display and the saved features.
+    share?.add('cbs', {
+      get: () => ({ year: S.year, indicator: S.indicator, classify: S.classify, palette: S.palette, reverse: S.reverse,
+        opacity: S.opacity, view: S.view, maxHeight: S.maxHeight, features: features.list().map(({ name, formula }) => ({ name, formula })) }),
+      set(s) {
+        const notes = [], has = (sel, v) => [...sel.options].some((o) => o.value === v);
+        // saved features first: the indicator and the filter may use them
+        for (const ft of Array.isArray(s.features) ? s.features : []) {
+          if (typeof ft?.name !== 'string' || typeof ft?.formula !== 'string') continue;
+          const mine = features.get(ft.name);
+          if (mine?.formula === ft.formula) continue;
+          if (mine && !confirm(`The shared view uses a feature “${ft.name}” with a different formula.\n\nShared: ${ft.formula}\nYours: ${mine.formula}\n\nReplace yours with the shared one?`)) {
+            notes.push(`your own feature “${ft.name}” was kept, so the map can differ`); continue;
+          }
+          const err = features.save(ft.name, ft.formula, null, mine ? ft.name : null);
+          if (err) notes.push(`feature “${ft.name}” skipped (${err})`);
+        }
+        if (CBS.YEARS.includes(s.year)) S.year = s.year;
+        if (typeof s.indicator === 'string' && s.indicator) S.indicator = s.indicator;
+        if (has(el.classify, s.classify)) { S.classify = s.classify; el.classify.value = s.classify; }
+        if (PALETTES[s.palette]) { S.palette = s.palette; el.palette.value = s.palette; }
+        if (typeof s.reverse === 'boolean') { S.reverse = s.reverse; el.reverse.checked = s.reverse; }
+        if (Number.isFinite(s.opacity)) { S.opacity = Math.min(1, Math.max(0.3, s.opacity)); el.opacity.value = String(S.opacity); }
+        if (has(el.view, s.view)) { S.view = s.view; el.view.value = s.view; }
+        if (Number.isFinite(s.maxHeight)) { S.maxHeight = Math.min(1500, Math.max(50, s.maxHeight)); el.maxHeight.value = String(S.maxHeight); showMax(); }
+        S.lock = false; el.lock.checked = false;   // a locked scale is tied to the sender's loaded data
+        unlockAll(); buildIndicatorSelect(); renderFeatures(); buildYearSwitch();
+        store.set('year', S.year); store.set('palette', S.palette);
+        filter.refresh('cbs', { fields: true });
+        scheduleLoad(); recompute();
+        if (S.ready) notifyUnpublishedYear();
+        return notes;
+      },
+    });
 
     badge = ui.mapOverlay.badge('pc6-level');
     buildIndicatorSelect();

@@ -74,6 +74,13 @@ export function createSources({ ui, bus }) {
     get: (key) => list.find((s) => s.key === key),
     all: () => list.slice(),
     isEnabled: (key) => !disabled.has(key),
+    // switch a source on or off as if its switch was clicked (used by shared views)
+    setEnabled(key, on) {
+      const input = document.querySelector(`#src-${key} .src-switch input`);
+      if (!input || input.checked === !!on) return;
+      input.checked = !!on;
+      input.dispatchEvent(new Event('change'));
+    },
     state: (key) => states[key],
     setState,
     async checkAll() { for (const s of list) await check(s); },

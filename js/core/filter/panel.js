@@ -23,6 +23,7 @@
 //
 // API for targets: filter.isOn(key), filter.signature(key), filter.mode(key), filter.passes(key, item),
 //                  filter.report(key, { matched, total }), filter.refresh(key)
+// API for shared views (share.js): filter.getState(key) / filter.setState(key, state)
 import { activeRules, rulesPass, rulesToExpr, fxParse, fxEval, fxTokenize } from './engine.js';
 import { NUM_FMT, quantile, fmtShort, esc, debounce } from '../util.js';
 
@@ -122,6 +123,28 @@ export function createFilterPanel({ ui }) {
     describe(key) {
       const e = targets.get(key); if (!e || !api.isOn(key)) return '';
       return e.st.kind === 'expr' ? e.st.expr.trim() : rulesToExpr(e.st.rules);
+    },
+    keys: () => [...targets.keys()],
+    // Plain copy of a target's filter (tab, rules with their % or value ranges, expression, dim / hide).
+    getState(key) {
+      const e = targets.get(key); if (!e) return null;
+      const s = e.st;
+      return { kind: s.kind, mode: s.mode, expr: s.expr,
+        rules: s.rules.map(({ join, field, unit, lo, hi, plo, phi }) => ({ join, field, unit, lo, hi, plo, phi })) };
+    },
+    setState(key, s) {
+      const e = targets.get(key); if (!e || !s) return;
+      const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+      const st = e.st;
+      st.kind = s.kind === 'expr' ? 'expr' : 'builder';
+      st.mode = s.mode === 'hide' ? 'hide' : 'dim';
+      st.expr = typeof s.expr === 'string' ? s.expr : '';
+      st.rules = (Array.isArray(s.rules) ? s.rules : []).filter((r) => r && typeof r.field === 'string').map((r) => ({
+        uid: ++ruleUid, join: r.join === 'OR' ? 'OR' : 'AND', field: r.field, unit: r.unit === 'value' ? 'value' : 'pct',
+        lo: num(r.lo), hi: num(r.hi), plo: num(r.plo), phi: num(r.phi) }));
+      try { st.compiled = st.expr.trim() ? fxParse(st.expr, e.target.knownNames()) : null; } catch { st.compiled = null; }
+      if (key === current) { selectTarget(key); if (st.kind === 'expr') applyExpr(); else { changed(); renderStatus(); } }
+      else e.target.changed();
     },
     report(key, rep) { const e = targets.get(key); if (!e) return; e.report = rep; if (key === current) renderStatus(); },
     // opts.fields: the target's field list changed (e.g. raw fields discovered) → redraw the cards / re-check the expression
