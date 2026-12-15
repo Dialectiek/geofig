@@ -110,7 +110,7 @@
 
       <h3>Visualisations</h3>
       <ul>
-        <li><b>Data year and indicator:</b> under the CBS header (click <i>CBS</i> to open it). Years that CBS has not published yet are drawn in gray.</li>
+        <li><b>Data year and indicator:</b> under the CBS header (click <i>CBS</i> to open it). Years that CBS has not published yet are drawn in gray. The indicator menu can be searched: type part of a name or description.</li>
         <li><b>Classification:</b> quantiles (7 classes with equal counts), equal intervals, or a continuous scale.</li>
         <li><b>Spectrum:</b> Fig (default), Fig colour-blind safe, Magma, Viridis and others. You can reverse it, and lock the scale so the colours stay the same while you move around or change years.</li>
         <li><b>View:</b> flat polygons, extruded polygons, or hexagon bars, where the height shows the value. <i>Max height</i> sets how tall the highest value is drawn.</li>
@@ -121,6 +121,19 @@
           no fill = not published at this level.</li>
         <li><b>Buildings:</b> under the BAG header you choose what colours the buildings (construction year, use, floor area, roof height and more), and can show only buildings built up to a certain year. Under 3DBAG you choose the level of detail (LoD 1.2, 1.3 or 2.2). Buildings are snapped to the map automatically; use <i>Snap again to this view</i> if they look off.</li>
       </ul>
+
+      <h3>Names of values</h3>
+      <p>Every value is shown by its <b>raw name</b>, the name its publisher uses, with a readable description underneath:</p>
+      <pre><code>gemiddeld_gasverbruik_woning</code></pre>
+      <p class="ex">Average gas use per dwelling (m³ per year)</p>
+      <p>This keeps Geofig transparent: the name on screen is the same as in the exported files, in filter expressions and in formulas, and you can look it up in the publisher's own documentation. The descriptions are made like this:</p>
+      <ul>
+        <li><b>CBS fields:</b> an English translation of the Dutch field name, for example <code>huisartsenpraktijk_aantal_binnen_3_km</code> is “Number of GP practices within 3 km”.</li>
+        <li><b>Computed indicators</b> (such as <code>pct_65plus</code>): the readable name and the calculation from CBS fields, here <code>aantal_inwoners_65_jaar_en_ouder ÷ aantal_inwoners × 100</code>.</li>
+        <li><b>Your saved features:</b> their formula.</li>
+        <li><b>BAG and 3DBAG values:</b> the attribute name as BAG or 3DBAG publishes it (<code>bouwjaar</code>, <code>gebruiksdoel</code>, <code>b3_h_dak_max</code>…) with its readable label.</li>
+      </ul>
+      <p>The descriptions translate the names; they are not CBS's full definitions, which you find in CBS's documentation (linked under <i>Data and credits</i>). Geofig is in English for now; Dutch and Turkish versions are being prepared. In every language the raw names stay exactly as published, so expressions, formulas, exports and shared links work the same for everyone.</p>
 
       <h3>Creating filters</h3>
       <p>Open the <i>Filter</i> tab in the right panel. Non-matching areas are dimmed (or hidden, if you choose that), and the counts update as you go.</p>
@@ -158,14 +171,14 @@
 
       <h3>Exporting</h3>
       <ol>
-        <li>Open the <i>Export &amp; Share</i> tab and choose <b>GeoJSON</b> or <b>CSV</b>.</li>
+        <li>Open the <i>Export &amp; Share</i> tab, tick the table you want (<i>CBS areas</i> or <i>Buildings</i>; only the map figure is ticked at first) and choose <b>GeoJSON</b> or <b>CSV</b>.</li>
         <li>For CBS areas, choose the <b>area</b>: what is in view, one <b>municipality</b> (PC6 or PC4), or the whole Netherlands (PC4 or PC6).</li>
         <li>Choose the <b>attributes</b>: the computed indicators, only the map indicator plus your filter fields, or everything including the raw CBS fields.</li>
         <li>Choose the <b>geometry</b>: none (postcode and values only, the default), a centroid point, or the postcode polygon.</li>
         <li>Press <b>Export</b>. Your active filter applies, so only matching areas are written.</li>
       </ol>
       <p>Buildings can be exported too when you are zoomed in to PC6 level: one row per building with its BAG id and its BAG and 3DBAG values (no geometry).</p>
-      <p><b>Map figure.</b> Tick <i>Map figure (PNG)</i> to save the current view as an image, with the title, legend, active filter and data credits drawn in. Choose <i>Double</i> resolution for print.</p>
+      <p><b>Map figure.</b> <i>Map figure (PNG)</i>, ticked by default, saves the current view as an image, with the title, legend, active filter and data credits drawn in. Choose <i>Double</i> resolution for print.</p>
       <p class="ex">Example: filter <code>aantal_inwoners &gt; 300 AND pct_benefits &gt;= 10</code>, choose Municipality · PC6 · Alkmaar, attributes "map indicator + filter fields", geometry none, and you get a small table of exactly those postcodes in Alkmaar.</p>
       <p>Exporting the whole country or with polygons can produce very large files; the export card warns you, and files above 200 MB are refused. Add a filter, pick fewer attributes or export a smaller area.</p>
 
@@ -193,7 +206,7 @@
     <section>
       <h2>Data and credits</h2>
       <ul>
-        <li>Postcode statistics: <a href="https://www.pdok.nl/introductie/-/article/cbspostcode6">CBS Kerncijfers per postcode</a>, via the PDOK OGC API (<a href="https://www.nationaalgeoregister.nl/geonetwork/srv/api/records/e9841ae6-8f1d-460f-9506-a6b5ed2dc15f">metadata</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). Postcode areas: CBS and Esri Nederland.</li>
+        <li>Postcode statistics: <a href="https://www.pdok.nl/introductie/-/article/cbspostcode6">CBS Kerncijfers per postcode</a> (<a href="https://www.cbs.nl/nl-nl/longread/diversen/2025/statistische-gegevens-per-vierkant-en-postcode-2022-2023-2024">CBS explanation of the data</a>), via the PDOK OGC API (<a href="https://www.nationaalgeoregister.nl/geonetwork/srv/api/records/e9841ae6-8f1d-460f-9506-a6b5ed2dc15f">metadata</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). Postcode areas: CBS and Esri Nederland.</li>
         <li>Municipal boundaries: <a href="https://www.nationaalgeoregister.nl/geonetwork/srv/dut/catalog.search#/metadata/effe1ab0-073d-437c-af13-df5c5e07d6cd">CBS Gebiedsindelingen</a>, via PDOK.</li>
         <li>Buildings: <a href="https://data.overheid.nl/dataset/10491-bag">BAG</a> (Kadaster), via PDOK (<a href="https://creativecommons.org/publicdomain/mark/1.0/">public domain</a>).</li>
         <li>3D buildings: <a href="https://3dbag.nl">3DBAG</a> by 3DGI and the 3D geoinformation group, TU Delft (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).</li>

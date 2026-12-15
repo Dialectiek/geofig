@@ -19,6 +19,9 @@ from PDOK and 3DBAG on a Cesium globe. No downloads, or build step needed.
   legend and credits.
 - Share exactly what you see as a link or a view file.
 - Help (top right) starts a short guided tour; an (i) next to a control explains it.
+- Every value is shown by its raw name, as the publisher calls it, with a readable description underneath, so what you
+  see on screen matches the exports, filter expressions and formulas.
+- Language: English for now; Dutch and Turkish are in preparation (see [Value names and descriptions](#value-names-and-descriptions)).
 
 ## Layout
 
@@ -38,6 +41,7 @@ js/core/                   source-agnostic services
   sources.js               source registry: header, on/off switch, online/offline/disabled state
   ui.js                    UI shell and its slots (see below), incl. the (i) info icons
   autocomplete.js          name suggestions while typing (filter expressions, feature formulas)
+  picker.js                searchable menu that shows each value's raw name with its description underneath
   share.js                 "Share this view": the current view as a link (#view=…) or a .json file
   tour.js                  guided tour, started from the Help button
   viewer.js                Cesium viewer, background map, reset view, picking dispatcher
@@ -48,10 +52,32 @@ js/core/                   source-agnostic services
   export/figure.js         map figure export (PNG) with title, legends of the visible layers and credits
 js/layers/buildings.js     shared 3D building layer: one geometry source + any number of attribute providers
 js/sources/cbs/            CBS (config, years, indicators, areas = primitives, panels = legend/details html, export, index,
-                           features + formula = saved features from formulas)
+                           features + formula = saved features from formulas, fields = English descriptions of
+                           the raw CBS field names)
 js/sources/bag/            BAG attribute provider
 js/sources/3dbag/          3DBAG geometry (3D Tiles, snap to map) + tile-attribute provider
 ```
+
+## Value names and descriptions
+
+Geofig shows every value by its **raw name**: the name its publisher uses (`gemiddeld_gasverbruik_woning`,
+`gebruiksdoel`, `b3_h_dak_max`). That is the name in the exports, in filter expressions and in formulas, so nothing is
+hidden or renamed on the way. A short **description** underneath keeps it readable. Menus can be searched on both.
+
+How the descriptions are made:
+
+| Value | Raw name | Description |
+|---|---|---|
+| Raw CBS field | the CBS field name | an English translation of the Dutch field name (`js/sources/cbs/fields.js`); facility fields follow two patterns, e.g. `huisartsenpraktijk_aantal_binnen_3_km` → "Number of GP practices within 3 km" |
+| Computed CBS indicator | Geofig's own key (e.g. `pct_65plus`) | its readable name plus how it is computed from CBS fields, e.g. `aantal_inwoners_65_jaar_en_ouder ÷ aantal_inwoners × 100` (`src` in `js/sources/cbs/indicators.js`) |
+| Indicator with a note | its key | the readable name plus the note (e.g. how gas use is converted to kWh) |
+| Saved feature | the name you gave it | its formula |
+| BAG / 3DBAG attribute | the BAG or 3DBAG attribute name (`raw` / `prop` on a colour feature) | its readable label, plus how it is made when it is not one attribute (e.g. floor area summed over the verblijfsobjecten) |
+
+The descriptions are translations of the field names, not CBS's full definitions; plain-language definitions based on
+CBS's own documentation are planned. When Dutch and Turkish are added, the descriptions and the interface are
+translated, but the **raw names stay as published in every language**, so expressions, formulas, exports and shared
+links work the same for everyone.
 
 ## Slots a source can use (from `ctx`)
 
@@ -94,6 +120,9 @@ js/sources/3dbag/          3DBAG geometry (3D Tiles, snap to map) + tile-attribu
 4. Optionally give a filter target example questions: `examples()` returns `[{ label, expr, why }]`; they appear in the
    "Example questions" menu of the Filter tab.
 5. Keep the interface calm: only what is needed stays in view; explain controls with `ui.info(text)` next to their label.
+   Show values by their raw name with a description underneath (see [Value names and descriptions](#value-names-and-descriptions));
+   for a menu, `attachPicker(select, { describe })` from `core/picker.js` does this. Write texts so they can be
+   translated later: whole sentences, no text glued together from pieces.
 6. Optionally save its settings in shared views with `share.add(key, { get, set })`, and explain it in the guided tour
    with `tour.addStep({ order, target, title, text })` (core steps use orders 10–110; pick one between them).
 7. Register it in `js/main.js`: `sources.register(create<Name>Source({ ...ctx, buildings }))`.
