@@ -369,7 +369,7 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
     el.indicator.innerHTML = indicatorOptionsHtml(S.indicator);
     showNote();
   }
-  const showNote = () => { el.indicatorNote.textContent = currentIndicator().note || ''; };   // a saved feature: its formula
+  const showNote = () => ui.setInfo(el.indicatorInfo, currentIndicator().note || '');   // behind the (i); a saved feature: its formula
   function addRawFields(props) {
     S.rawFields = Object.keys(props).sort().filter((k) => {
       if (SKIP_RAW.has(k)) return false;
@@ -395,9 +395,9 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
       el.yearSwitch.appendChild(b);
     }
     const info = years.info[S.year];
-    el.yearNote.textContent = info && info.published === false
+    ui.setInfo(el.yearInfo, info && info.published === false
       ? `CBS has not published ${S.year} data yet; it turns into a coloured map automatically once it appears in the API.`
-      : S.year >= 2023 ? 'Recent years are completed by CBS over ~3 years: gray areas / fields will fill in later.' : '';
+      : S.year >= 2023 ? 'Recent years are completed by CBS over ~3 years: gray areas / fields will fill in later.' : '');
   }
   function notifyUnpublishedYear() {
     if (!years.isPending(S.year)) return;
@@ -415,6 +415,11 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
     Object.assign(el, { yearSwitch: o.yearSwitch, yearNote: o.yearNote, indicator: o.indicator, indicatorNote: o.indicatorNote, classify: o.classify, palette: o.palette, lock: o.lock, opacity: o.opacity });
     // the year, indicator and spectrum/display blocks of index.html move into this header
     body.append(o.yearSwitch.closest('.block'), o.indicator.closest('.block'), o.classify.closest('.block'));
+    // their explanations go behind an (i) next to the label instead of a note under the control
+    const infoAfter = (lbl, label) => { lbl.classList.add('lbl-row'); lbl.insertAdjacentHTML('beforeend', ui.info('', label)); return lbl.querySelector('.info-i'); };
+    el.yearInfo = infoAfter(o.yearSwitch.previousElementSibling, 'About the data years');
+    el.indicatorInfo = infoAfter(o.indicator.closest('.block').querySelector('label.lbl'), 'About this indicator');
+    o.yearNote.hidden = true; o.indicatorNote.hidden = true;
     // Saved features get their own section in the left panel, between Data sources and Map.
     const fb = ui.left.block('feat-block', 'Features');
     fb.insertAdjacentHTML('beforeend', `<div id="feat-list" style="margin-bottom:8px"></div>
@@ -422,8 +427,8 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
       <div id="feat-form" hidden>
         <input type="search" id="feat-name" placeholder="name, e.g. total_gas_m3" aria-label="Feature name" autocomplete="off">
         <textarea id="feat-formula" rows="4" placeholder="formula, e.g. gemiddeld_gasverbruik_woning * aantal_woningen" aria-label="Formula" spellcheck="false" style="width:100%;box-sizing:border-box;padding:6px 8px;resize:vertical"></textarea>
-        <button type="button" id="feat-save">Save</button> <button type="button" id="feat-cancel">Cancel</button>
-        <p class="note" id="feat-msg">Fields as in the Expression tab · name[2020] = that year · + - * / ( ) · &gt; &lt; = AND OR NOT give 1/0</p>
+        <button type="button" id="feat-save">Save</button> <button type="button" id="feat-cancel">Cancel</button>${ui.info('A feature is a formula over CBS fields and indicators, with the same names as in the Expression tab. Start typing and pick a name from the suggestions; after a name, type [ to pick another year (name[2020]). Use + - * / and ( ); comparisons (> < =) and AND / OR / NOT give 1 or 0. Formulas cannot use other saved features. Saved features can colour the map, be filtered on and be exported; they are stored in this browser.', 'How to write a formula')}
+        <p class="note fx-msg" id="feat-msg" role="status"></p>
       </div>`);
     el.palette.innerHTML = '';
     for (const [k, label] of Object.entries(PALETTE_LABELS)) el.palette.appendChild(new Option(label, k, false, k === S.palette));
@@ -452,7 +457,7 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
       describe: (o) => { const d = indicatorByKey.get(o.value); return d ? describeIndicator(d) : { k: o.value, d: describeField(o.value) || 'raw CBS field' }; },
     });
     // "+ feature": a named formula that becomes an indicator (features.js); saving selects it.
-    const fq = (id) => fb.querySelector(`#${id}`), help = fq('feat-msg').textContent;
+    const fq = (id) => fb.querySelector(`#${id}`), help = '';   // the explanation is behind the (i)
     let editing = null;   // name of the feature being edited
     const openForm = (ft) => { editing = ft?.name || null; fq('feat-name').value = ft?.name || ''; fq('feat-formula').value = ft?.formula || ''; checkFormula(); fq('feat-form').hidden = false; fq('feat-name').focus(); };
     // Live check while typing, like the Filter tab's Expression editor: ✓ Valid, or the error and where it is.
