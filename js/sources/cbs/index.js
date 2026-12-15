@@ -563,7 +563,7 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
 
     // Guided tour (core/tour.js): the CBS settings and the Features block.
     tour?.addStep({ order: 50, target: '#src-cbs', title: 'Statistics per postcode (CBS)',
-      text: 'Choose the <b>year</b> and the <b>indicator</b> that colours the map. Zoomed in, the areas are <b>PC6</b> postcodes (such as 1012AB: a street or part of one); zoomed out, <b>PC4</b> (such as 1012). <b>Classification</b> and <b>Spectrum</b> decide how values become colours; <b>Lock scale</b> keeps the same classes when you switch years, so years can be compared.',
+      text: 'Choose the <b>year</b> and the <b>indicator</b> that colours the map. Zoomed in, the areas are <b>PC6</b> postcodes (such as 1012AB: a street or part of one); zoomed out, <b>PC4</b> (such as 1012). <b>Classification</b> and <b>Spectrum</b> decide how values become colours; <b>Lock scale</b> keeps the same classes when you switch years, so years can be compared. The <b>(i)</b> next to <b>Data year</b>, and next to other controls, explains them.',
       before() {   // open the CBS settings for this step, and fold them again afterwards if they were folded
         const box = document.getElementById('src-cbs'), head = box?.querySelector('.src-head');
         if (!box?.classList.contains('collapsed')) return null;
@@ -571,7 +571,7 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
         return () => { if (!box.classList.contains('collapsed')) head.click(); };
       } });
     tour?.addStep({ order: 90, target: '#feat-block', title: 'Features: your own indicators',
-      text: 'Make an indicator from a formula, for example <code>gemiddeld_gasverbruik_woning * aantal_woningen</code> for the total gas use of an area; add <code>[2021]</code> after a name to use another year. Names are suggested as you type. A saved feature can colour the map, be filtered on and be exported, and is kept in this browser.' });
+      text: 'Make an indicator from a formula. For example, <code>gemiddeld_gasverbruik_woning * aantal_woningen</code> gives the total gas use of an area. To use another year, add <code>[2021]</code> after a name. Names are suggested as you type. A saved feature can colour the map. You can also filter on it and export it. It is kept in this browser.' });
 
     badge = ui.mapOverlay.badge('pc6-level');
     buildIndicatorSelect();
