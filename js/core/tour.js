@@ -67,7 +67,7 @@ export function createTour({ ui }) {
       text: 'Type a postcode (such as 1012 or 1012AB), a place or a municipality and press Enter to fly there.' },
     { order: 40, target: '#src-block', title: 'Data sources',
       text: '<b>CBS</b> gives statistics per postcode, <b>BAG</b> (Kadaster) the buildings and their addresses, <b>3DBAG</b> (TU Delft) the 3D building models. <b>Online</b> means the source can be reached right now. The switch turns a source on or off; click its name to open its settings.' },
-    { order: 60, target: '#dock', title: 'Legend and distribution',
+    { order: 60, target: '#dock', title: 'Legend & Distribution',
       text: 'The <b>legend</b> shows which colour stands for which values. <b>White</b> areas are suppressed by CBS for privacy (too few residents or homes); <b>grey</b> means “filled in later”: CBS completes recent years over about three years. <b>Distribution in view</b> shows how the values on screen are spread.' },
     { order: 70, target: '#rpanel', before: rightTab('detail'), title: 'Selected',
       text: 'Click an area or a building and its figures appear here, including how it compares with the other areas in view.' },
