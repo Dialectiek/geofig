@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Geofig NL hakkında - Hollanda’nın açık coğrafi verileri</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=2">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/favicon-192.png?v=2">
+  <link rel="icon" href="favicon.ico?v=2" sizes="16x16 32x32 48x48">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <style>
+    /* Goudy Bookletter 1911 (SIL OFL 1.1, assets/fonts/), close to the Geofig wordmark */
+    @font-face { font-family: "Goudy Bookletter 1911"; font-style: normal; font-weight: 400; font-display: swap;
+      src: url("assets/fonts/goudy-bookletter-1911-latin-400-normal.woff2") format("woff2"), url("assets/fonts/goudy-bookletter-1911-latin-400-normal.woff") format("woff"); }
+    :root {
+      --fig-purple: #5b2149; --fig-red: #8b1e3f;
+      --text: #191919; --text-2: #666; --border: #e2e2de; --surface: #fff; --surface-2: #f6f6f4;
+      --serif: "Goudy Bookletter 1911", Georgia, "Times New Roman", serif;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 16px; color: var(--text);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--surface-2); line-height: 1.6; }
+    a { color: var(--fig-red); } a:hover { color: var(--fig-purple); }
+    /* top strip: a line of slashes coloured with the Fig spectrum (left to right), cut off at the window edge */
+    .bar { overflow: hidden; white-space: nowrap; user-select: none; padding-top: 2px;
+      font: 700 15px/1.1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: -1px;
+      background: linear-gradient(90deg, #220433, #560553, #882359, #b54648, #d67047, #e9a35e, #f5d297);
+      -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
+    header, main, footer { max-width: 760px; margin: 0 auto; padding: 0 20px; }
+    header { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding-top: 28px; padding-bottom: 8px; flex-wrap: wrap; }
+    .brand { display: flex; align-items: flex-end; gap: 8px; margin: 0; line-height: 1; }
+    .brand img { height: 64px; width: auto; display: block; }
+    .brand span { font-family: Georgia, "Times New Roman", serif; font-size: 26px; font-weight: 700; padding-bottom: 12px; }   /* same as the dashboard header */
+    .back { display: inline-block; background: var(--fig-purple); color: #fff; text-decoration: none; font-weight: 600; padding: 8px 16px; border-radius: 6px; }
+    .back:hover { background: var(--fig-red); color: #fff; }
+    /* language: EN · NL · TR, next to "Open the map" */
+    .head-r { display: flex; align-items: center; gap: 14px; }
+    .langs { display: flex; gap: 2px; font-size: 13px; font-weight: 600; }
+    .langs a { color: var(--fig-purple); text-decoration: none; padding: 2px 7px; border-radius: 999px; opacity: .75; }
+    .langs a:hover { opacity: 1; text-decoration: underline; }
+    .langs a[aria-current="page"] { background: var(--fig-purple); color: #fff; opacity: 1; text-decoration: none; }
+    .lead { font-size: 19px; margin: 8px 0 24px; }
+    section { padding: 22px 0 10px; border-top: 1px solid var(--border); }
+    h2 { font-family: var(--serif); font-weight: 400; font-size: 30px; line-height: 1.15; color: var(--fig-purple); margin: 0 0 8px; }
+    h3 { font-family: var(--serif); font-weight: 400; font-size: 22px; color: var(--fig-red); margin: 20px 0 4px; }
+    p, li { margin: 6px 0; }
+    ul, ol { padding-left: 22px; }
+    .tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 2px; padding: 0; list-style: none; }
+    .tags li { margin: 0; background: #f6ecf1; color: var(--fig-purple); border-radius: 999px; padding: 2px 10px; font-size: 13px; font-weight: 600; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13.5px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; }
+    pre { background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; overflow-x: auto; margin: 6px 0 10px; }
+    pre code { background: none; border: 0; padding: 0; }
+    .ex { color: var(--text-2); font-size: 14px; margin-top: -4px; }
+    .cite { border-left: 3px solid var(--fig-red); padding: 2px 0 2px 12px; }
+    .swatch { display: inline-block; width: 12px; height: 12px; border: 1px solid #999; border-radius: 2px; vertical-align: -1px; margin-right: 4px; }
+    table { border-collapse: collapse; width: 100%; font-size: 14px; margin: 6px 0; }
+    td, th { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--text-2); font-weight: 600; }
+    footer { color: var(--text-2); font-size: 13px; padding-bottom: 32px; text-align: center; }
+    /* GEOFIG fig: an SVG with every letter on a fixed character grid (so it keeps its shape), coloured with a radial Fig gradient */
+    .fig-art { display: block; width: min(340px, 78vw); height: auto; margin: 28px auto 6px; }
+  </style>
+</head>
+<body>
+  <div class="bar" aria-hidden="true">////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////</div>
+  <header>
+    <h1 class="brand"><img src="assets/geofig-logo.png" alt="Geofig"><span>v0.1</span></h1>
+    <div class="head-r">
+      <nav class="langs" aria-label="Dil"><a href="about.html" lang="en" hreflang="en">EN</a> <a href="about-nl.html" lang="nl" hreflang="nl">NL</a> <a href="about-tr.html" lang="tr" hreflang="tr" aria-current="page">TR</a></nav>
+      <a class="back" href="index.html?lang=tr">Haritayı aç</a>
+    </div>
+  </header>
+
+  <main>
+    <p class="lead">Geofig, Hollanda’nın resmi açık veri setlerini görselleştiren açık kaynaklı bir arayüzdür. Tüm coğrafi figür ihtiyaçlarınız için ücretsiz kullanılabilir.</p>
+
+    <section>
+      <h2>Geofig nedir</h2>
+      <p>Geofig, resmi Hollanda açık verilerini tek bir 3 boyutlu haritada bir araya getirir: CBS’ten posta kodu başına istatistikler, BAG’den bina verileri ve 3DBAG’den 3 boyutlu bina modelleri. Haritayı herhangi bir göstergeye göre renklendirebilir, yılları karşılaştırabilir, kendi filtrelerinizi kurabilir (örneğin "300’den fazla sakin ve %20’den fazla kiralık konut") ve seçtiğiniz alanları ve binaları tam olarak dışa aktarabilirsiniz.</p>
+      <ul class="tags">
+        <li>Açık kaynak ve öyle kalacak</li>
+        <li>Veri barındırmaz</li>
+        <li>Yalnızca görselleştirir ve filtreler</li>
+        <li>Ücretsiz</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Açık kaynak ve hiçbir şey barındırmaz</h2>
+      <p>Geofig açık kaynaktır ve açık kaynak kalacaktır. Kodu <a href="https://www.gnu.org/licenses/agpl-3.0.html">GNU Affero General Public License v3.0</a> (veya sonraki sürümü) altında yayımlanmıştır: değiştirilmiş sürümler, web sitesi olarak çalıştırılanlar da dahil, kaynak kodlarıyla aynı lisans altında yayımlandığı sürece kodu ticari amaçla da kullanabilir, değiştirebilir ve paylaşabilirsiniz. Kaynak kodu <a href="https://github.com/Dialectiek/geofig">Geofig deposunda</a> bulunur. Veriler kendi lisanslarını korur; bunlar Veriler ve kaynaklar bölümünde listelenmiştir.</p>
+      <p>Geofig hiç veri barındırmaz. Gördüğünüz her şey, veri sahiplerinin herkese açık hizmetlerinden (PDOK, 3DBAG, OpenStreetMap) canlı olarak istenir ve kendi tarayıcınızda işlenir. Geofig yalnızca görselleştirir ve filtreler: hesap yoktur, hiçbir şey yüklenmez ve dışa aktarımlar kendi bilgisayarınızda oluşturulur.</p>
+    </section>
+
+    <section>
+      <h2>Neden var</h2>
+      <p>Veriler açık, ancak birlikte kullanmak zor. CBS rakamlarını belediye ve mahalle düzeyinde gösterir, PDOK görüntüleyicisi tek tek katmanları gösterir; posta kodu istatistiklerini bina verileriyle birleştirmek ise normalde dosya indirmek ve GIS yazılımında çalışmak demektir. Bildiğimiz kadarıyla bu kaynakları kullanışlı bir şekilde bir araya getiren başka bir pano veya site yok: tek bir haritada, birkaç yıl için, kendi filtrelerinizle ve sonucun dışa aktarımıyla.</p>
+    </section>
+
+    <section>
+      <h2>Bir yan proje</h2>
+      <p>Geofig, boş zamanlarda geliştirilen bir tutku projesidir. Güncellenmeye devam edecek, ancak zaman kısıtlı olduğu için yavaşça.</p>
+      <p><b>Sıradaki kaynak: EP-Online</b> (bina başına enerji etiketleri).</p>
+    </section>
+
+    <section>
+      <h2>Nasıl kullanılır</h2>
+
+      <h3>Yardım, tur ve dil</h3>
+      <p>Kısa bir rehberli tur için sol panelin sağ üstündeki <b>Yardım</b>’a tıklayın: tur, etrafa bakmaktan filtrelemeye, özellik oluşturmaya, dışa aktarmaya ve paylaşmaya kadar ekranın her bölümünü sırayla gösterir. Bir denetimin yanındaki <b>(i)</b> onu açıklar: üzerine gelin veya dokunmatik ekranda dokunun. Dili Yardım’ın altından seçersiniz: <b>EN · NL · TR</b>.</p>
+
+      <h3>Gezinme</h3>
+      <ul>
+        <li><b>Kaydırma:</b> sol fare düğmesiyle sürükleyin. <b>Yakınlaştırma:</b> tekerleği çevirin veya sağ fare düğmesiyle sürükleyin. <b>Eğme ve döndürme:</b> orta fare düğmesiyle sürükleyin veya Ctrl’yi basılı tutarak sürükleyin.</li>
+        <li><b>Arama:</b> haritanın sol üstündeki kutuya bir posta kodu, yer veya belediye yazıp Git’e basın.</li>
+        <li><b>Görünümü sıfırlama:</b> küre simgesinin yanındaki düğme (haritanın sağ üstünde) tüm Hollanda’yı yeniden görünüme getirir. Küre simgesi 3 boyutlu, 2 boyutlu ve düz bir 2,5 boyutlu görünüm arasında geçiş yapar.</li>
+        <li><b>Seviyeler:</b> uzaklaştırıldığında PC4 alanlarını (4 haneli posta kodları) görürsünüz; yaklaşık 9 km kamera yüksekliğinin altında harita PC6’ya (tam posta kodları) geçer. Sol üstteki etiket hangisinin ekranda olduğunu söyler. Haritayı hafif tutmak için binalar yalnızca PC6 seviyesinde görünür.</li>
+        <li><b>Kaynaklar:</b> sol paneldeki her kaynağın (CBS, BAG, 3DBAG) bir anahtarı vardır. Kapalı bir kaynak hiç istek yapmaz. Gri bir başlık, kaynağın çevrimdışı veya kapalı olduğu anlamına gelir. Ayarlarını açmak veya kapatmak için bir kaynağın adına tıklayın; başlangıçta kapalıdırlar.</li>
+        <li><b>Ayrıntılar:</b> bir alana veya binaya tıklayın. Değerleri sağ paneldeki <i>Seçili</i> sekmesinde görünür (panel kapalıysa sağ üstteki düğmeyle açın).</li>
+      </ul>
+
+      <h3>Görselleştirmeler</h3>
+      <ul>
+        <li><b>Veri yılı ve gösterge:</b> CBS başlığının altında (açmak için <i>CBS</i>’e tıklayın). CBS’in henüz yayımlamadığı yıllar gri çizilir. Gösterge menüsünde arama yapılabilir: bir adın veya açıklamanın bir kısmını yazın.</li>
+        <li><b>Sınıflandırma:</b> kantiller (eşit sayıda alan içeren 7 sınıf), eşit aralıklar veya sürekli bir ölçek.</li>
+        <li><b>Renk skalası:</b> Fig (varsayılan), renk körlüğüne uygun Fig, Magma, Viridis ve diğerleri. Skalayı ters çevirebilir ve ölçeği sabitleyebilirsiniz; böylece haritada gezinirken veya yıl değiştirirken renkler aynı kalır.</li>
+        <li><b>Görünüm:</b> düz çokgenler, yükseltilmiş çokgenler veya altıgen sütunlar; yükseklik değeri gösterir. <i>En fazla yükseklik</i>, en yüksek değerin ne kadar yüksek çizileceğini belirler.</li>
+        <li><b>Lejant ve dağılım:</b> haritanın altındaki kartlar renk sınıflarını ve görünümdeki değerlerin histogramını gösterir. İkisi de daraltılabilir.</li>
+        <li><b>Özel renkler:</b>
+          <span class="swatch" style="background:#fff"></span>beyaz = CBS tarafından gizlilik nedeniyle gizlendi,
+          <span class="swatch" style="background:#a3a3a3"></span>gri = CBS tarafından sonra doldurulacak,
+          dolgu yok = bu seviyede yayımlanmıyor.</li>
+        <li><b>Binalar:</b> BAG başlığının altında binaların neye göre renkleneceğini seçersiniz (inşa yılı, kullanım, kullanım alanı, çatı yüksekliği ve daha fazlası) ve yalnızca belirli bir yıla kadar inşa edilen binaları gösterebilirsiniz. 3DBAG altında ayrıntı düzeyini seçersiniz (LoD 1.2, 1.3 veya 2.2). Binalar haritaya otomatik olarak oturtulur; yanlış görünüyorlarsa <i>Bu görünüme yeniden hizala</i>’yı kullanın.</li>
+      </ul>
+
+      <h3>Değerlerin adları</h3>
+      <p>Her değer, yayıncısının kullandığı <b>ham adıyla</b> ve altında okunabilir bir açıklamayla gösterilir:</p>
+      <pre><code>gemiddeld_gasverbruik_woning</code></pre>
+      <p class="ex">Konut başına ortalama gaz tüketimi (yılda m³)</p>
+      <p>Bu, Geofig’i şeffaf tutar: ekrandaki ad, dışa aktarılan dosyalardaki, filtre ifadelerindeki ve formüllerdeki adla aynıdır ve yayıncının kendi belgelerinde aranabilir. Açıklamalar şöyle oluşturulur:</p>
+      <ul>
+        <li><b>CBS alanları:</b> Hollandaca alan adının Türkçe çevirisi; örneğin <code>huisartsenpraktijk_aantal_binnen_3_km</code> “3 km içindeki aile hekimi muayenehanesi sayısı”dır.</li>
+        <li><b>Hesaplanmış göstergeler</b> (örneğin <code>pct_65plus</code>): okunabilir ad ve CBS alanlarından hesaplama, burada <code>aantal_inwoners_65_jaar_en_ouder ÷ aantal_inwoners × 100</code>.</li>
+        <li><b>Kaydettiğiniz özellikler:</b> formülleri.</li>
+        <li><b>BAG ve 3DBAG değerleri:</b> BAG veya 3DBAG’in yayımladığı öznitelik adı (<code>bouwjaar</code>, <code>gebruiksdoel</code>, <code>b3_h_dak_max</code>…) ve okunabilir etiketi.</li>
+      </ul>
+      <p>Açıklamalar adları çevirir; CBS’in tam tanımları değildir, bunları CBS belgelerinde bulursunuz (<i>Veriler ve kaynaklar</i> altında bağlantısı var). Geofig İngilizce, Hollandaca ve Türkçe olarak kullanılabilir. Her dilde ham adlar tam olarak yayımlandığı gibi kalır; böylece ifadeler, formüller, dışa aktarımlar ve paylaşılan bağlantılar herkes için aynı şekilde çalışır.</p>
+
+      <h3>Filtre oluşturma</h3>
+      <p>Sağ paneldeki <i>Filtre</i> sekmesini açın. Eşleşmeyen alanlar soluklaştırılır (veya bunu seçerseniz gizlenir) ve sayılar siz ilerledikçe güncellenir.</p>
+      <p><b>Örnek sorular.</b> Nereden başlayacağınızdan emin değil misiniz? <i>Örnek sorular</i> altından birini seçin (örneğin "Yüksek gaz tüketimli eski konutlar"). Bu, daha sonra ayarlayabileceğiniz hazır bir filtre doldurur.</p>
+      <p><b>Oluşturucu.</b> <i>+ Özellik aralığı ekle</i>’ye tıklayın, bir özellik seçin ve iki tutamacı histogramı üzerinde sürükleyin. <i>+ AND</i> veya <i>+ OR</i> ile daha fazla aralık ekleyin. Her kartta bir <b>% / 123</b> anahtarı vardır: <b>%</b> yüklenen alanlar arasındaki sıraya göre, <b>123</b> gerçek değerlere göre seçer.</p>
+      <p class="ex">Örnekler: <i>Sakinler</i> 123, 300’den itibaren · AND · <i>Kiralık (%)</i> 123, 20’den itibaren. Ya da: <i>Konut başına gaz tüketimi</i> %, 90’dan itibaren (görünümdeki en yüksek %10 gaz tüketicisi).</p>
+      <p><b>İfade.</b> Filtreyi metin olarak yazın. Alan adları siz yazarken otomatik tamamlanır (↑ ↓, Enter veya Tab).</p>
+      <pre><code>aantal_inwoners &gt; 300 AND percentage_huurwoningen &gt; 20</code></pre>
+      <p class="ex">300’den fazla sakin ve %20’den fazla kiralık konut.</p>
+      <pre><code>(pct_65plus &gt;= 25 OR pct_single &gt;= 50) AND gemiddelde_woz_waarde_woning &lt; 300</code></pre>
+      <p class="ex">Çok sayıda yaşlı veya tek kişilik hane, ortalama WOZ değeri 300.000 €’nun altında.</p>
+      <pre><code>postcode6 ~ "^18[0-2]" AND NOT gemiddeld_gasverbruik_woning &lt; 1000</code></pre>
+      <p class="ex">180, 181 veya 182 ile başlayan posta kodları (bir düzenli ifade), 1.000 m³’ten az gaz kullananlar hariç.</p>
+      <table>
+        <tr><th>Yazın</th><th>Anlamı</th></tr>
+        <tr><td><code>&gt; &gt;= &lt; &lt;= = !=</code></td><td>sayıları karşılaştırır (metinde <code>=</code> ve <code>!=</code> büyük/küçük harfi yok sayar)</td></tr>
+        <tr><td><code>~</code> &nbsp; <code>!~</code></td><td>metin bir düzenli ifadeyle eşleşir / eşleşmez</td></tr>
+        <tr><td><code>AND OR NOT ( )</code></td><td>koşulları birleştirir; parantez yoksa AND, OR’dan önce gelir</td></tr>
+      </table>
+      <p>Eksik veya gizlenmiş bir değer karşılaştırmayı yanlış yapar. <i>→ İfade</i>, Oluşturucu’daki bir filtreyi metne çevirir; böylece onu daha da inceltebilirsiniz.</p>
+
+      <h3>Kendi göstergeleriniz (Özellikler)</h3>
+      <p>Sol paneldeki <i>Özellikler</i> altında, <i>+ özellik</i> ile bir formülden yeni bir gösterge oluşturursunuz. Ona bir ad verin ve formülü yazın; alan adları siz yazarken önerilir ve kutu, formülün geçerli olup olmadığını veya hatanın nerede olduğunu hemen gösterir.</p>
+      <pre><code>gemiddeld_gasverbruik_woning * aantal_woningen</code></pre>
+      <p class="ex">Bir alanın toplam gaz tüketimi: konut başına ortalama çarpı konut sayısı.</p>
+      <pre><code>aantal_inwoners - aantal_inwoners[2021]</code></pre>
+      <p class="ex">2021’den bu yana sakin sayısındaki değişim: bir addan sonra <code>[</code> yazın ve başka bir yıl seçin.</p>
+      <table>
+        <tr><th>Yazın</th><th>Anlamı</th></tr>
+        <tr><td><code>+ - * / ( )</code></td><td>CBS alanları, göstergeler ve sayılarla hesaplama</td></tr>
+        <tr><td><code>ad[2021]</code></td><td>o alanın başka bir yıldaki değeri</td></tr>
+        <tr><td><code>&gt; &lt; = AND OR NOT</code></td><td>koşullar; sonuç 1 (doğru) veya 0 (yanlış)</td></tr>
+      </table>
+      <p>Kaydedilmiş bir özellik <i>Gösterge</i> menüsünde görünür, filtrelenebilir ve dışa aktarılabilir ve tarayıcınızda saklanır. Haritayı ona göre renklendirmek için adına tıklayın; değiştirmek için <i>düzenle</i> veya <i>sil</i>’i kullanın. Bir formül CBS alanlarını ve yerleşik göstergeleri kullanabilir, ancak başka kaydedilmiş özellikleri kullanamaz.</p>
+
+      <h3>Dışa aktarma</h3>
+      <ol>
+        <li><i>Dışa aktar &amp; paylaş</i> sekmesini açın, istediğiniz tabloyu işaretleyin (<i>CBS alanları</i> veya <i>Binalar</i>; başlangıçta yalnızca harita figürü işaretlidir) ve <b>GeoJSON</b> veya <b>CSV</b> seçin.</li>
+        <li>CBS alanları için <b>alanı</b> seçin: görünümdekiler, bir <b>belediye</b> (PC6 veya PC4) veya tüm Hollanda (PC4 veya PC6).</li>
+        <li><b>Öznitelikleri</b> seçin: hesaplanmış göstergeler, yalnızca harita göstergesi ve filtre alanlarınız, ya da ham CBS alanları dahil her şey.</li>
+        <li><b>Geometriyi</b> seçin: yok (yalnızca posta kodu ve değerler, varsayılan), bir merkez noktası veya posta kodu çokgeni.</li>
+        <li><b>Dışa aktar</b>’a basın. Etkin filtreniz uygulanır; yalnızca eşleşen alanlar yazılır.</li>
+      </ol>
+      <p>PC6 seviyesine yakınlaştırdığınızda binalar da dışa aktarılabilir: BAG kimliği ve BAG ile 3DBAG değerleriyle bina başına bir satır (geometri yok).</p>
+      <p><b>Harita figürü.</b> Varsayılan olarak işaretli <i>Harita figürü (PNG)</i>, geçerli görünümü başlık, lejant, etkin filtre ve veri kaynakları üzerine çizilmiş bir görüntü olarak kaydeder. Baskı için <i>İki kat</i> çözünürlüğü seçin.</p>
+      <p class="ex">Örnek: <code>aantal_inwoners &gt; 300 AND pct_benefits &gt;= 10</code> filtresi, Belediye · PC6 · Alkmaar, öznitelikler "harita göstergesi + filtre alanları", geometri yok seçildiğinde Alkmaar’daki tam olarak bu posta kodlarını içeren küçük bir tablo elde edersiniz.</p>
+      <p>Tüm ülkeyi veya çokgenlerle dışa aktarmak çok büyük dosyalar üretebilir; dışa aktarma kartı sizi uyarır ve 200 MB üzerindeki dosyalar reddedilir. Bir filtre ekleyin, daha az öznitelik seçin veya daha küçük bir alanı dışa aktarın.</p>
+
+      <h3>Bir görünümü paylaşma</h3>
+      <p><i>Dışa aktar &amp; paylaş</i> sekmesindeki <i>Bu görünümü paylaş</i> altında <b>Bağlantıyı kopyala</b>, tam olarak gördüğünüzün bağlantısını verir: harita konumu, altlık harita, veri kaynakları, yıl, gösterge, renk skalası ve görünüm, filtre, kaydedilmiş özellikleriniz ve bina renkleri. <b>İndir</b> aynı görünümü küçük bir dosya olarak kaydeder, <b>Dosya aç</b> ise bir dosyayı açar. Her şey bağlantının veya dosyanın içine paketlenir; hiçbir şey yüklenmez.</p>
+      <p>Bağlantıyı açan kişi aynı haritayı kendi dilinde görür. Paylaşılan görünümdeki kaydedilmiş özellikler onun Özellikler listesine eklenir (aynı adda bir özellik zaten varsa Geofig hangisinin korunacağını sorar). Filtredeki yüzde aralıkları onun ekranında yüklenen alanlardan hesaplanır ve CBS rakamlarını güncelleyebilir; bu yüzden seçim biraz farklı olabilir.</p>
+    </section>
+
+    <section>
+      <h2>Nasıl atıf yapılır</h2>
+      <p>Geofig’i, figürlerini veya dışa aktarımlarını bir rapor, makale veya sunumda kullanırsanız lütfen şöyle atıf yapın:</p>
+      <p class="cite">Despoina Kassandra Georgiadi (2026). <i>Geofig NL</i> (version 0.1): an open source interface for visualising official open datasets of the Netherlands. Available at: https://github.com/Dialectiek/geofig (accessed: [date]).</p>
+      <pre><code>@software{geofig_nl_2026,
+  author  = {Despoina Kassandra Georgiadi},
+  title   = {Geofig NL: an open source interface for visualising
+             official open datasets of the Netherlands},
+  version = {0.1},
+  year    = {2026},
+  url     = {https://github.com/Dialectiek/geofig},
+  note    = {Accessed: [date]}
+}</code></pre>
+      <p>Lütfen aşağıda listelendiği gibi verilerin kendisine de atıf yapın. Posta kodu rakamları için CBS, hem CBS’e hem de Esri Nederland’a atıf yapılmasını ister.</p>
+    </section>
+
+    <section>
+      <h2>Veriler ve kaynaklar</h2>
+      <ul>
+        <li>Posta kodu istatistikleri: <a href="https://www.pdok.nl/introductie/-/article/cbspostcode6">CBS Kerncijfers per postcode</a> (<a href="https://www.cbs.nl/nl-nl/longread/diversen/2025/statistische-gegevens-per-vierkant-en-postcode-2022-2023-2024">CBS’in verilere ilişkin açıklaması</a>, Hollandaca), PDOK OGC API üzerinden (<a href="https://www.nationaalgeoregister.nl/geonetwork/srv/api/records/e9841ae6-8f1d-460f-9506-a6b5ed2dc15f">üst veri</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). Posta kodu alanları: CBS ve Esri Nederland.</li>
+        <li>Belediye sınırları: <a href="https://www.nationaalgeoregister.nl/geonetwork/srv/dut/catalog.search#/metadata/effe1ab0-073d-437c-af13-df5c5e07d6cd">CBS Gebiedsindelingen</a>, PDOK üzerinden.</li>
+        <li>Binalar: <a href="https://data.overheid.nl/dataset/10491-bag">BAG</a> (Kadaster), PDOK üzerinden (<a href="https://creativecommons.org/publicdomain/mark/1.0/">kamu malı</a>).</li>
+        <li>3 boyutlu binalar: <a href="https://3dbag.nl">3DBAG</a>, 3DGI ve TU Delft 3D geoinformation group (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).</li>
+        <li>Altlık haritalar: <a href="https://www.openstreetmap.org/copyright">OpenStreetMap katkıcıları</a> ve PDOK BRT Achtergrondkaart.</li>
+        <li>3 boyutlu harita: <a href="https://cesium.com/platform/cesiumjs/">CesiumJS</a> (<a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a>).</li>
+      </ul>
+      <p>CBS sayıları yuvarlanmıştır ve son yıllar zamanla tamamlanır; bu nedenle türetilen yüzdeler yaklaşıktır.</p>
+    </section>
+  </main>
+
+  <footer>
+    <svg class="fig-art" viewBox="0 0 388 488" role="img" aria-label="GEOFIG harfleriyle çizilmiş bir incir">
+    <defs>
+      <!-- radial version of the Fig spectrum; the palest step is left out (unreadable on this background) -->
+      <radialGradient id="fig-radial" gradientUnits="userSpaceOnUse" cx="194" cy="282.4" r="303">
+        <stop offset="0" stop-color="#e9a35e"/><stop offset=".16" stop-color="#d67047"/><stop offset=".32" stop-color="#b54648"/>
+        <stop offset=".5" stop-color="#882359"/><stop offset=".7" stop-color="#560553"/><stop offset=".92" stop-color="#220433"/>
+      </radialGradient>
+    </defs>
+    <g fill="url(#fig-radial)" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" font-weight="700" text-anchor="middle">
+      <text x="169 179 189 199" y="19">GEOF</text>
+      <text x="179 189 199" y="39">GEO</text>
+      <text x="179 189 199 209" y="59">GEOF</text>
+      <text x="179 189 199 209" y="79">GEOF</text>
+      <text x="169 179 189 199 209" y="99">GEOFI</text>
+      <text x="159 169 179 189 199 209 219 229" y="119">GEOFIGGE</text>
+      <text x="149 159 169 199 209 219 229 239" y="139">GEOGEOFI</text>
+      <text x="129 139 149 209 219 229 239 249 259" y="159">GEOGEOFIG</text>
+      <text x="119 129 139 229 239 249 259 269" y="179">GEOGEOFI</text>
+      <text x="109 119 129 249 259 269 279 289 299 309" y="199">GEOGEOFIGG</text>
+      <text x="89 99 109 119 269 279 289 299 309 319 329" y="219">GEOFGEOFIGG</text>
+      <text x="59 69 79 89 99 179 189 289 299 309 319 329 339" y="239">GEOFIGEGEOFIG</text>
+      <text x="49 59 69 79 89 179 189 249 259 309 319 329 339 349" y="259">GEOFIGEGEGEOFI</text>
+      <text x="29 39 49 59 69 79 179 189 199 229 239 249 329 339 349 359" y="279">GEOFIGGEOGEOGEOF</text>
+      <text x="19 29 39 49 59 69 119 129 139 149 159 169 189 199 209 219 229 329 339 349 359 369" y="299">GEOFIGGEOFIGGEOFIGEOFI</text>
+      <text x="19 29 39 49 59 159 169 179 189 199 209 219 229 329 339 349 359 369" y="319">GEOFIGEOFIGGEGEOFI</text>
+      <text x="9 19 29 39 49 59 169 179 189 199 209 219 229 239 249 259 269 329 339 349 359 369 379" y="339">GEOFIGGEOFIGGEOFIGEOFIG</text>
+      <text x="19 29 39 49 59 149 159 169 179 199 209 219 329 339 349 359 369 379" y="359">GEOFIGEOFGEOGEOFIG</text>
+      <text x="19 29 39 49 59 69 139 149 209 219 319 329 339 349 359 369 379" y="379">GEOFIGGEGEGEOFIGG</text>
+      <text x="29 39 49 59 69 209 219 309 319 329 339 349 359" y="399">GEOFIGEGEOFIG</text>
+      <text x="49 59 69 79 89 299 309 319 329 339" y="419">GEOFIGEOFI</text>
+      <text x="69 79 89 99 109 119 129 139 149 249 259 269 279 289 299 309 319" y="439">GEOFIGGEOGEOFIGGE</text>
+      <text x="89 99 109 119 129 139 149 159 169 179 209 219 229 239 249 259 269 279 289 299 309" y="459">GEOFIGGEOFGEOFIGGEOFI</text>
+      <text x="119 129 139 149 159 169 179 189 209 219 229" y="479">GEOFIGGEGEO</text>
+    </g>
+  </svg>
+    <p>Geofig NL v0.1 · <a href="https://www.gnu.org/licenses/agpl-3.0.html">AGPL-3.0</a> · <a href="https://github.com/Dialectiek/geofig">Kaynak kodu</a> · <a href="index.html?lang=tr">Haritaya dön</a></p>
+  </footer>
+</body>
+</html>

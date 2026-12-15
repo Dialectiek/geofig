@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Over Geofig NL - open geodata van Nederland</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=2">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/favicon-192.png?v=2">
+  <link rel="icon" href="favicon.ico?v=2" sizes="16x16 32x32 48x48">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <style>
+    /* Goudy Bookletter 1911 (SIL OFL 1.1, assets/fonts/), close to the Geofig wordmark */
+    @font-face { font-family: "Goudy Bookletter 1911"; font-style: normal; font-weight: 400; font-display: swap;
+      src: url("assets/fonts/goudy-bookletter-1911-latin-400-normal.woff2") format("woff2"), url("assets/fonts/goudy-bookletter-1911-latin-400-normal.woff") format("woff"); }
+    :root {
+      --fig-purple: #5b2149; --fig-red: #8b1e3f;
+      --text: #191919; --text-2: #666; --border: #e2e2de; --surface: #fff; --surface-2: #f6f6f4;
+      --serif: "Goudy Bookletter 1911", Georgia, "Times New Roman", serif;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 16px; color: var(--text);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--surface-2); line-height: 1.6; }
+    a { color: var(--fig-red); } a:hover { color: var(--fig-purple); }
+    /* top strip: a line of slashes coloured with the Fig spectrum (left to right), cut off at the window edge */
+    .bar { overflow: hidden; white-space: nowrap; user-select: none; padding-top: 2px;
+      font: 700 15px/1.1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: -1px;
+      background: linear-gradient(90deg, #220433, #560553, #882359, #b54648, #d67047, #e9a35e, #f5d297);
+      -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
+    header, main, footer { max-width: 760px; margin: 0 auto; padding: 0 20px; }
+    header { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding-top: 28px; padding-bottom: 8px; flex-wrap: wrap; }
+    .brand { display: flex; align-items: flex-end; gap: 8px; margin: 0; line-height: 1; }
+    .brand img { height: 64px; width: auto; display: block; }
+    .brand span { font-family: Georgia, "Times New Roman", serif; font-size: 26px; font-weight: 700; padding-bottom: 12px; }   /* same as the dashboard header */
+    .back { display: inline-block; background: var(--fig-purple); color: #fff; text-decoration: none; font-weight: 600; padding: 8px 16px; border-radius: 6px; }
+    .back:hover { background: var(--fig-red); color: #fff; }
+    /* language: EN · NL · TR, next to "Open the map" */
+    .head-r { display: flex; align-items: center; gap: 14px; }
+    .langs { display: flex; gap: 2px; font-size: 13px; font-weight: 600; }
+    .langs a { color: var(--fig-purple); text-decoration: none; padding: 2px 7px; border-radius: 999px; opacity: .75; }
+    .langs a:hover { opacity: 1; text-decoration: underline; }
+    .langs a[aria-current="page"] { background: var(--fig-purple); color: #fff; opacity: 1; text-decoration: none; }
+    .lead { font-size: 19px; margin: 8px 0 24px; }
+    section { padding: 22px 0 10px; border-top: 1px solid var(--border); }
+    h2 { font-family: var(--serif); font-weight: 400; font-size: 30px; line-height: 1.15; color: var(--fig-purple); margin: 0 0 8px; }
+    h3 { font-family: var(--serif); font-weight: 400; font-size: 22px; color: var(--fig-red); margin: 20px 0 4px; }
+    p, li { margin: 6px 0; }
+    ul, ol { padding-left: 22px; }
+    .tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 2px; padding: 0; list-style: none; }
+    .tags li { margin: 0; background: #f6ecf1; color: var(--fig-purple); border-radius: 999px; padding: 2px 10px; font-size: 13px; font-weight: 600; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13.5px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; }
+    pre { background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; overflow-x: auto; margin: 6px 0 10px; }
+    pre code { background: none; border: 0; padding: 0; }
+    .ex { color: var(--text-2); font-size: 14px; margin-top: -4px; }
+    .cite { border-left: 3px solid var(--fig-red); padding: 2px 0 2px 12px; }
+    .swatch { display: inline-block; width: 12px; height: 12px; border: 1px solid #999; border-radius: 2px; vertical-align: -1px; margin-right: 4px; }
+    table { border-collapse: collapse; width: 100%; font-size: 14px; margin: 6px 0; }
+    td, th { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--text-2); font-weight: 600; }
+    footer { color: var(--text-2); font-size: 13px; padding-bottom: 32px; text-align: center; }
+    /* GEOFIG fig: an SVG with every letter on a fixed character grid (so it keeps its shape), coloured with a radial Fig gradient */
+    .fig-art { display: block; width: min(340px, 78vw); height: auto; margin: 28px auto 6px; }
+  </style>
+</head>
+<body>
+  <div class="bar" aria-hidden="true">////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////</div>
+  <header>
+    <h1 class="brand"><img src="assets/geofig-logo.png" alt="Geofig"><span>v0.1</span></h1>
+    <div class="head-r">
+      <nav class="langs" aria-label="Taal"><a href="about.html" lang="en" hreflang="en">EN</a> <a href="about-nl.html" lang="nl" hreflang="nl" aria-current="page">NL</a> <a href="about-tr.html" lang="tr" hreflang="tr">TR</a></nav>
+      <a class="back" href="index.html?lang=nl">Open de kaart</a>
+    </div>
+  </header>
+
+  <main>
+    <p class="lead">Geofig is een open-source interface die officiële open datasets van Nederland zichtbaar maakt. Vrij te gebruiken voor al je geografische figuren.</p>
+
+    <section>
+      <h2>Wat Geofig is</h2>
+      <p>Geofig zet officiële Nederlandse open data op één 3D-kaart: statistieken per postcode van het CBS, gebouwgegevens uit de BAG en 3D-gebouwmodellen uit de 3DBAG. Je kunt de kaart kleuren op elke indicator, jaren vergelijken, je eigen filters maken (bijvoorbeeld "meer dan 300 inwoners en meer dan 20% huurwoningen") en precies de gebieden en gebouwen exporteren die je hebt geselecteerd.</p>
+      <ul class="tags">
+        <li>Open source, en dat blijft zo</li>
+        <li>Host geen data</li>
+        <li>Alleen visualiseren en filteren</li>
+        <li>Gratis te gebruiken</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Open source, en het host niets</h2>
+      <p>Geofig is open source en blijft open source. De code is gepubliceerd onder de <a href="https://www.gnu.org/licenses/agpl-3.0.html">GNU Affero General Public License v3.0</a> (of later): je mag de code gebruiken, aanpassen en delen, ook commercieel, zolang aangepaste versies, ook als ze als website draaien, met hun broncode onder dezelfde licentie worden gepubliceerd. De broncode staat in <a href="https://github.com/Dialectiek/geofig">de Geofig-repository</a>. De data houdt haar eigen licenties, vermeld onder Data en bronvermelding.</p>
+      <p>Geofig host geen data. Alles wat je ziet wordt live opgevraagd, rechtstreeks bij de openbare diensten van de data-eigenaren (PDOK, 3DBAG, OpenStreetMap), en in je eigen browser verwerkt. Geofig visualiseert en filtert alleen: er zijn geen accounts, er wordt niets geüpload en exports worden op je eigen computer gemaakt.</p>
+    </section>
+
+    <section>
+      <h2>Waarom het bestaat</h2>
+      <p>De data is open, maar samen gebruiken is lastig. Het CBS toont zijn cijfers per gemeente en buurt, de PDOK-viewer toont losse lagen, en postcodestatistieken combineren met gebouwgegevens betekent normaal bestanden downloaden en werken in GIS-software. Voor zover wij weten is er geen ander dashboard of andere site die deze bronnen bruikbaar samenbrengt: op één kaart, voor meerdere jaren, met je eigen filters en een export van het resultaat.</p>
+    </section>
+
+    <section>
+      <h2>Een hobbyproject</h2>
+      <p>Geofig is een passieproject, gebouwd in vrije tijd. Het wordt bijgewerkt, maar langzaam, omdat de tijd beperkt is.</p>
+      <p><b>Volgende bron: EP-Online</b> (energielabels per gebouw).</p>
+    </section>
+
+    <section>
+      <h2>Zo gebruik je het</h2>
+
+      <h3>Help, de rondleiding en de taal</h3>
+      <p>Klik op <b>Help</b> rechtsboven in het linkerpaneel voor een korte rondleiding: die laat elk deel van het scherm zien, van rondkijken tot filteren, kenmerken maken, exporteren en delen. Een <b>(i)</b> naast een onderdeel legt het uit: beweeg erover, of tik erop op een touchscreen. Onder Help kies je de taal: <b>EN · NL · TR</b>.</p>
+
+      <h3>Navigeren</h3>
+      <ul>
+        <li><b>Verschuiven:</b> sleep met de linkermuisknop. <b>Zoomen:</b> scroll, of sleep met de rechtermuisknop. <b>Kantelen en draaien:</b> sleep met de middelste muisknop, of houd Ctrl ingedrukt en sleep.</li>
+        <li><b>Zoeken:</b> typ een postcode, plaats of gemeente in het vak linksboven op de kaart en druk op Ga.</li>
+        <li><b>Beeld herstellen:</b> de knop naast het wereldbol-icoon (rechtsboven op de kaart) brengt heel Nederland weer in beeld. Het wereldbol-icoon wisselt tussen 3D, 2D en een platte 2,5D-weergave.</li>
+        <li><b>Niveaus:</b> uitgezoomd zie je PC4-gebieden (4-cijferige postcodes); onder ongeveer 9 km camerahoogte schakelt de kaart naar PC6 (volledige postcodes). Het label linksboven laat zien welke in beeld is. Gebouwen verschijnen alleen op PC6-niveau, zodat de kaart licht blijft.</li>
+        <li><b>Bronnen:</b> elke bron in het linkerpaneel (CBS, BAG, 3DBAG) heeft een schakelaar. Staat een bron uit, dan doet die helemaal geen verzoeken. Een grijze titel betekent dat de bron offline is of uit staat. Klik op de naam van een bron om de instellingen te openen of in te klappen; ze beginnen ingeklapt.</li>
+        <li><b>Details:</b> klik op een gebied of gebouw. De waarden verschijnen in het tabblad <i>Geselecteerd</i> van het rechterpaneel (open het met de knop rechtsboven als het gesloten is).</li>
+      </ul>
+
+      <h3>Visualisaties</h3>
+      <ul>
+        <li><b>Datajaar en indicator:</b> onder de CBS-kop (klik op <i>CBS</i> om die te openen). Jaren die het CBS nog niet heeft gepubliceerd worden grijs getekend. In het indicatormenu kun je zoeken: typ een deel van een naam of omschrijving.</li>
+        <li><b>Klassenindeling:</b> kwantielen (7 klassen met even veel gebieden), gelijke intervallen, of een doorlopende schaal.</li>
+        <li><b>Kleurenschaal:</b> Fig (standaard), Fig kleurenblindvriendelijk, Magma, Viridis en andere. Je kunt de schaal omdraaien en vastzetten, zodat de kleuren gelijk blijven terwijl je rondbeweegt of van jaar wisselt.</li>
+        <li><b>Weergave:</b> platte vlakken, opgetrokken vlakken of zeshoekige staven, waarbij de hoogte de waarde toont. <i>Max. hoogte</i> bepaalt hoe hoog de hoogste waarde getekend wordt.</li>
+        <li><b>Legenda en verdeling:</b> de kaarten onderaan de kaart tonen de kleurklassen en een histogram van de waarden in beeld. Beide kun je inklappen.</li>
+        <li><b>Bijzondere kleuren:</b>
+          <span class="swatch" style="background:#fff"></span>wit = geheim vanwege privacy (CBS),
+          <span class="swatch" style="background:#a3a3a3"></span>grijs = wordt later door het CBS ingevuld,
+          geen vulling = niet gepubliceerd op dit niveau.</li>
+        <li><b>Gebouwen:</b> onder de BAG-kop kies je waarop de gebouwen gekleurd worden (bouwjaar, gebruiksdoel, oppervlakte, dakhoogte en meer), en kun je alleen gebouwen tonen die tot een bepaald jaar zijn gebouwd. Onder 3DBAG kies je het detailniveau (LoD 1.2, 1.3 of 2.2). Gebouwen worden automatisch op de kaart uitgelijnd; gebruik <i>Opnieuw uitlijnen op dit beeld</i> als ze niet goed staan.</li>
+      </ul>
+
+      <h3>Namen van waarden</h3>
+      <p>Elke waarde wordt getoond met haar <b>ruwe naam</b>, de naam die de uitgever gebruikt, met een leesbare omschrijving eronder:</p>
+      <pre><code>gemiddeld_gasverbruik_woning</code></pre>
+      <p class="ex">Gemiddeld gasverbruik per woning (m³ per jaar)</p>
+      <p>Zo blijft Geofig transparant: de naam op het scherm is dezelfde als in de geëxporteerde bestanden, in filterexpressies en in formules, en je kunt hem opzoeken in de documentatie van de uitgever. De omschrijvingen worden zo gemaakt:</p>
+      <ul>
+        <li><b>CBS-velden:</b> een uitgeschreven omschrijving van de veldnaam, bijvoorbeeld <code>huisartsenpraktijk_aantal_binnen_3_km</code> is “Aantal huisartsenpraktijken binnen 3 km”.</li>
+        <li><b>Berekende indicatoren</b> (zoals <code>pct_65plus</code>): de leesbare naam en de berekening uit CBS-velden, hier <code>aantal_inwoners_65_jaar_en_ouder ÷ aantal_inwoners × 100</code>.</li>
+        <li><b>Je opgeslagen kenmerken:</b> hun formule.</li>
+        <li><b>BAG- en 3DBAG-waarden:</b> de attribuutnaam zoals BAG of 3DBAG die publiceert (<code>bouwjaar</code>, <code>gebruiksdoel</code>, <code>b3_h_dak_max</code>…) met een leesbaar label.</li>
+      </ul>
+      <p>De omschrijvingen verklaren de namen; het zijn niet de volledige definities van het CBS, die vind je in de documentatie van het CBS (gelinkt onder <i>Data en bronvermelding</i>). Geofig is beschikbaar in het Engels, Nederlands en Turks. In elke taal blijven de ruwe namen precies zoals gepubliceerd, zodat expressies, formules, exports en gedeelde links voor iedereen hetzelfde werken.</p>
+
+      <h3>Filters maken</h3>
+      <p>Open het tabblad <i>Filter</i> in het rechterpaneel. Gebieden die niet voldoen worden gedimd (of verborgen, als je dat kiest), en de aantallen worden direct bijgewerkt.</p>
+      <p><b>Voorbeeldvragen.</b> Weet je niet waar je moet beginnen? Kies er een onder <i>Voorbeeldvragen</i> (bijvoorbeeld "Oude woningen met hoog gasverbruik"). Die vult een kant-en-klaar filter in dat je daarna kunt aanpassen.</p>
+      <p><b>Samensteller.</b> Klik op <i>+ Een bereik toevoegen</i>, kies een kenmerk en sleep de twee grepen over het histogram. Voeg meer bereiken toe met <i>+ AND</i> of <i>+ OR</i>. Elke kaart heeft een schakelaar <b>% / 123</b>: <b>%</b> selecteert op rangorde binnen de geladen gebieden, <b>123</b> op werkelijke waarden.</p>
+      <p class="ex">Voorbeelden: <i>Inwoners</i> 123 vanaf 300 · AND · <i>Huurwoningen (%)</i> 123 vanaf 20. Of: <i>Gasverbruik per woning</i> % vanaf 90 (de 10% hoogste gasverbruikers in beeld).</p>
+      <p><b>Expressie.</b> Typ een filter als tekst. Veldnamen worden aangevuld terwijl je typt (↑ ↓, Enter of Tab).</p>
+      <pre><code>aantal_inwoners &gt; 300 AND percentage_huurwoningen &gt; 20</code></pre>
+      <p class="ex">Meer dan 300 inwoners en meer dan 20% huurwoningen.</p>
+      <pre><code>(pct_65plus &gt;= 25 OR pct_single &gt;= 50) AND gemiddelde_woz_waarde_woning &lt; 300</code></pre>
+      <p class="ex">Veel ouderen of eenpersoonshuishoudens, met een gemiddelde WOZ-waarde onder €300.000.</p>
+      <pre><code>postcode6 ~ "^18[0-2]" AND NOT gemiddeld_gasverbruik_woning &lt; 1000</code></pre>
+      <p class="ex">Postcodes die beginnen met 180, 181 of 182 (een reguliere expressie), zonder de postcodes die minder dan 1.000 m³ gas verbruiken.</p>
+      <table>
+        <tr><th>Schrijf</th><th>Betekent</th></tr>
+        <tr><td><code>&gt; &gt;= &lt; &lt;= = !=</code></td><td>getallen vergelijken (bij tekst negeren <code>=</code> en <code>!=</code> hoofdletters)</td></tr>
+        <tr><td><code>~</code> &nbsp; <code>!~</code></td><td>tekst past / past niet op een reguliere expressie</td></tr>
+        <tr><td><code>AND OR NOT ( )</code></td><td>voorwaarden combineren; zonder haakjes gaat AND voor OR</td></tr>
+      </table>
+      <p>Een ontbrekende of geheimgehouden waarde maakt een vergelijking onwaar. <i>→ Expressie</i> zet een filter uit de Samensteller om in tekst, zodat je het verder kunt verfijnen.</p>
+
+      <h3>Je eigen indicatoren (Kenmerken)</h3>
+      <p>Onder <i>Kenmerken</i> in het linkerpaneel maak je met <i>+ kenmerk</i> een nieuwe indicator uit een formule. Geef hem een naam en typ de formule; veldnamen worden voorgesteld terwijl je typt, en het vak laat meteen zien of de formule geldig is of waar de fout zit.</p>
+      <pre><code>gemiddeld_gasverbruik_woning * aantal_woningen</code></pre>
+      <p class="ex">Totaal gasverbruik van een gebied: het gemiddelde per woning maal het aantal woningen.</p>
+      <pre><code>aantal_inwoners - aantal_inwoners[2021]</code></pre>
+      <p class="ex">Verandering in het aantal inwoners sinds 2021: typ <code>[</code> na een naam en kies een ander jaar.</p>
+      <table>
+        <tr><th>Schrijf</th><th>Betekent</th></tr>
+        <tr><td><code>+ - * / ( )</code></td><td>rekenen met CBS-velden, indicatoren en getallen</td></tr>
+        <tr><td><code>naam[2021]</code></td><td>de waarde van dat veld in een ander jaar</td></tr>
+        <tr><td><code>&gt; &lt; = AND OR NOT</code></td><td>voorwaarden, met als uitkomst 1 (waar) of 0 (onwaar)</td></tr>
+      </table>
+      <p>Een opgeslagen kenmerk verschijnt in het menu <i>Indicator</i>, kan gefilterd en geëxporteerd worden, en wordt in je browser bewaard. Klik op de naam om de kaart erop te kleuren; gebruik <i>bewerken</i> of <i>verwijderen</i> om het te wijzigen. Een formule kan CBS-velden en de ingebouwde indicatoren gebruiken, maar geen andere opgeslagen kenmerken.</p>
+
+      <h3>Exporteren</h3>
+      <ol>
+        <li>Open het tabblad <i>Exporteren &amp; delen</i>, vink de tabel aan die je wilt (<i>CBS-gebieden</i> of <i>Gebouwen</i>; eerst is alleen het kaartfiguur aangevinkt) en kies <b>GeoJSON</b> of <b>CSV</b>.</li>
+        <li>Kies voor CBS-gebieden het <b>gebied</b>: wat in beeld is, één <b>gemeente</b> (PC6 of PC4), of heel Nederland (PC4 of PC6).</li>
+        <li>Kies de <b>attributen</b>: de berekende indicatoren, alleen de kaartindicator plus je filtervelden, of alles inclusief de ruwe CBS-velden.</li>
+        <li>Kies de <b>geometrie</b>: geen (alleen postcode en waarden, de standaard), een middelpunt, of het postcodevlak.</li>
+        <li>Druk op <b>Exporteren</b>. Je actieve filter geldt, dus alleen gebieden die voldoen worden weggeschreven.</li>
+      </ol>
+      <p>Gebouwen kun je ook exporteren als je bent ingezoomd tot PC6-niveau: één rij per gebouw met het BAG-id en de BAG- en 3DBAG-waarden (zonder geometrie).</p>
+      <p><b>Kaartfiguur.</b> <i>Kaartfiguur (PNG)</i>, standaard aangevinkt, bewaart het huidige beeld als afbeelding, met titel, legenda, actief filter en bronvermelding erin getekend. Kies resolutie <i>Dubbel</i> voor print.</p>
+      <p class="ex">Voorbeeld: filter <code>aantal_inwoners &gt; 300 AND pct_benefits &gt;= 10</code>, kies Gemeente · PC6 · Alkmaar, attributen "kaartindicator + filtervelden", geometrie geen, en je krijgt een kleine tabel met precies die postcodes in Alkmaar.</p>
+      <p>Heel Nederland exporteren, of met vlakken, kan zeer grote bestanden opleveren; de exportkaart waarschuwt je, en bestanden boven 200 MB worden geweigerd. Voeg een filter toe, kies minder attributen of exporteer een kleiner gebied.</p>
+
+      <h3>Een weergave delen</h3>
+      <p>Onder <i>Deel deze weergave</i> in het tabblad <i>Exporteren &amp; delen</i> geeft <b>Link kopiëren</b> een link naar precies wat je ziet: de kaartpositie, achtergrondkaart, databronnen, jaar, indicator, kleurenschaal en weergave, filter, je opgeslagen kenmerken en de gebouwkleuren. <b>Downloaden</b> bewaart dezelfde weergave als klein bestand, en <b>Bestand openen</b> opent er een. Alles zit in de link of het bestand zelf; er wordt niets geüpload.</p>
+      <p>Wie hem opent, ziet dezelfde kaart, in de eigen taal. Opgeslagen kenmerken in een gedeelde weergave worden aan de eigen lijst Kenmerken toegevoegd (bestaat er al een met dezelfde naam, dan vraagt Geofig welke je wilt houden). Percentagebereiken in een filter worden berekend uit de gebieden die op het eigen scherm geladen zijn, en het CBS kan cijfers bijwerken, dus de selectie kan iets afwijken.</p>
+    </section>
+
+    <section>
+      <h2>Zo citeer je Geofig</h2>
+      <p>Gebruik je Geofig, de figuren of de exports in een rapport, artikel of presentatie, citeer het dan zo:</p>
+      <p class="cite">Despoina Kassandra Georgiadi (2026). <i>Geofig NL</i> (version 0.1): an open source interface for visualising official open datasets of the Netherlands. Available at: https://github.com/Dialectiek/geofig (accessed: [date]).</p>
+      <pre><code>@software{geofig_nl_2026,
+  author  = {Despoina Kassandra Georgiadi},
+  title   = {Geofig NL: an open source interface for visualising
+             official open datasets of the Netherlands},
+  version = {0.1},
+  year    = {2026},
+  url     = {https://github.com/Dialectiek/geofig},
+  note    = {Accessed: [date]}
+}</code></pre>
+      <p>Vermeld ook de data zelf, zoals hieronder. Voor postcodecijfers vraagt het CBS om zowel het CBS als Esri Nederland te vermelden.</p>
+    </section>
+
+    <section>
+      <h2>Data en bronvermelding</h2>
+      <ul>
+        <li>Postcodestatistieken: <a href="https://www.pdok.nl/introductie/-/article/cbspostcode6">CBS Kerncijfers per postcode</a> (<a href="https://www.cbs.nl/nl-nl/longread/diversen/2025/statistische-gegevens-per-vierkant-en-postcode-2022-2023-2024">toelichting van het CBS op de data</a>), via de PDOK OGC API (<a href="https://www.nationaalgeoregister.nl/geonetwork/srv/api/records/e9841ae6-8f1d-460f-9506-a6b5ed2dc15f">metadata</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). Postcodegebieden: CBS en Esri Nederland.</li>
+        <li>Gemeentegrenzen: <a href="https://www.nationaalgeoregister.nl/geonetwork/srv/dut/catalog.search#/metadata/effe1ab0-073d-437c-af13-df5c5e07d6cd">CBS Gebiedsindelingen</a>, via PDOK.</li>
+        <li>Gebouwen: <a href="https://data.overheid.nl/dataset/10491-bag">BAG</a> (Kadaster), via PDOK (<a href="https://creativecommons.org/publicdomain/mark/1.0/">publiek domein</a>).</li>
+        <li>3D-gebouwen: <a href="https://3dbag.nl">3DBAG</a> door 3DGI en de 3D geoinformation group, TU Delft (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).</li>
+        <li>Achtergrondkaarten: <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-bijdragers</a>, en PDOK BRT Achtergrondkaart.</li>
+        <li>3D-kaart: <a href="https://cesium.com/platform/cesiumjs/">CesiumJS</a> (<a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a>).</li>
+      </ul>
+      <p>CBS-aantallen zijn afgerond en recente jaren worden in de loop van de tijd aangevuld, dus afgeleide percentages zijn bij benadering.</p>
+    </section>
+  </main>
+
+  <footer>
+    <svg class="fig-art" viewBox="0 0 388 488" role="img" aria-label="Een vijg getekend met de letters GEOFIG">
+    <defs>
+      <!-- radial version of the Fig spectrum; the palest step is left out (unreadable on this background) -->
+      <radialGradient id="fig-radial" gradientUnits="userSpaceOnUse" cx="194" cy="282.4" r="303">
+        <stop offset="0" stop-color="#e9a35e"/><stop offset=".16" stop-color="#d67047"/><stop offset=".32" stop-color="#b54648"/>
+        <stop offset=".5" stop-color="#882359"/><stop offset=".7" stop-color="#560553"/><stop offset=".92" stop-color="#220433"/>
+      </radialGradient>
+    </defs>
+    <g fill="url(#fig-radial)" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" font-weight="700" text-anchor="middle">
+      <text x="169 179 189 199" y="19">GEOF</text>
+      <text x="179 189 199" y="39">GEO</text>
+      <text x="179 189 199 209" y="59">GEOF</text>
+      <text x="179 189 199 209" y="79">GEOF</text>
+      <text x="169 179 189 199 209" y="99">GEOFI</text>
+      <text x="159 169 179 189 199 209 219 229" y="119">GEOFIGGE</text>
+      <text x="149 159 169 199 209 219 229 239" y="139">GEOGEOFI</text>
+      <text x="129 139 149 209 219 229 239 249 259" y="159">GEOGEOFIG</text>
+      <text x="119 129 139 229 239 249 259 269" y="179">GEOGEOFI</text>
+      <text x="109 119 129 249 259 269 279 289 299 309" y="199">GEOGEOFIGG</text>
+      <text x="89 99 109 119 269 279 289 299 309 319 329" y="219">GEOFGEOFIGG</text>
+      <text x="59 69 79 89 99 179 189 289 299 309 319 329 339" y="239">GEOFIGEGEOFIG</text>
+      <text x="49 59 69 79 89 179 189 249 259 309 319 329 339 349" y="259">GEOFIGEGEGEOFI</text>
+      <text x="29 39 49 59 69 79 179 189 199 229 239 249 329 339 349 359" y="279">GEOFIGGEOGEOGEOF</text>
+      <text x="19 29 39 49 59 69 119 129 139 149 159 169 189 199 209 219 229 329 339 349 359 369" y="299">GEOFIGGEOFIGGEOFIGEOFI</text>
+      <text x="19 29 39 49 59 159 169 179 189 199 209 219 229 329 339 349 359 369" y="319">GEOFIGEOFIGGEGEOFI</text>
+      <text x="9 19 29 39 49 59 169 179 189 199 209 219 229 239 249 259 269 329 339 349 359 369 379" y="339">GEOFIGGEOFIGGEOFIGEOFIG</text>
+      <text x="19 29 39 49 59 149 159 169 179 199 209 219 329 339 349 359 369 379" y="359">GEOFIGEOFGEOGEOFIG</text>
+      <text x="19 29 39 49 59 69 139 149 209 219 319 329 339 349 359 369 379" y="379">GEOFIGGEGEGEOFIGG</text>
+      <text x="29 39 49 59 69 209 219 309 319 329 339 349 359" y="399">GEOFIGEGEOFIG</text>
+      <text x="49 59 69 79 89 299 309 319 329 339" y="419">GEOFIGEOFI</text>
+      <text x="69 79 89 99 109 119 129 139 149 249 259 269 279 289 299 309 319" y="439">GEOFIGGEOGEOFIGGE</text>
+      <text x="89 99 109 119 129 139 149 159 169 179 209 219 229 239 249 259 269 279 289 299 309" y="459">GEOFIGGEOFGEOFIGGEOFI</text>
+      <text x="119 129 139 149 159 169 179 189 209 219 229" y="479">GEOFIGGEGEO</text>
+    </g>
+  </svg>
+    <p>Geofig NL v0.1 · <a href="https://www.gnu.org/licenses/agpl-3.0.html">AGPL-3.0</a> · <a href="https://github.com/Dialectiek/geofig">Broncode</a> · <a href="index.html?lang=nl">Terug naar de kaart</a></p>
+  </footer>
+</body>
+</html>

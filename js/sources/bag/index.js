@@ -3,6 +3,8 @@
 // itself). BAG records are fetched for the area around the view centre when the camera is low enough and the
 // chosen colour feature (or the year filter) needs them; they are joined on the 16-digit pand identificatie.
 import { boxAround, numOrU, NUM_FMT, esc } from '../../core/util.js';
+import './lang.js';
+import { t } from '../../core/i18n.js';
 
 const BAG = {
   API: 'https://api.pdok.nl/kadaster/bag/ogc/v2/collections',
@@ -13,12 +15,12 @@ const BAG = {
   MAX_TILES: 60,
 };
 
-const USE_CATS = [['woonfunctie', 'Residential'], ['mixed', 'Residential + other'], ['kantoorfunctie', 'Office'],
-  ['winkelfunctie', 'Retail'], ['industriefunctie', 'Industry'], ['bijeenkomstfunctie', 'Assembly'],
-  ['onderwijs/zorg', 'Education / health'], ['other', 'Other / no units']];
-const STATUS_CATS = [['Pand in gebruik', 'In use'], ['Pand in gebruik (niet ingemeten)', 'In use (not surveyed)'],
-  ['Verbouwing pand', 'Renovation'], ['Bouw gestart', 'Under construction'], ['Bouwvergunning verleend', 'Building permit'],
-  ['Sloopvergunning verleend', 'Demolition permit'], ['Pand buiten gebruik', 'Out of use'], ['other', 'Other']];
+const USE_CATS = [['woonfunctie', t('Residential')], ['mixed', t('Residential + other')], ['kantoorfunctie', t('Office')],
+  ['winkelfunctie', t('Retail')], ['industriefunctie', t('Industry')], ['bijeenkomstfunctie', t('Assembly')],
+  ['onderwijs/zorg', t('Education / health')], ['other', t('Other / no units')]];
+const STATUS_CATS = [['Pand in gebruik', t('In use')], ['Pand in gebruik (niet ingemeten)', t('In use (not surveyed)')],
+  ['Verbouwing pand', t('Renovation')], ['Bouw gestart', t('Under construction')], ['Bouwvergunning verleend', t('Building permit')],
+  ['Sloopvergunning verleend', t('Demolition permit')], ['Pand buiten gebruik', t('Out of use')], ['other', t('Other')]];
 function useCategory(g) {
   const parts = String(g || '').toLowerCase().split(/[,;|]/).map((x) => x.trim()).filter(Boolean);
   if (!parts.length) return 'other';
@@ -40,12 +42,12 @@ export function createBagSource({ ui, net, sources, view, buildings }) {
   // `bag: true` = needs BAG records; `vbo: true` = also verblijfsobjecten.
   // raw: the BAG attribute name shown in menus and the Selected tab; src: how the value is made, if not one attribute.
   const FEATURES = [
-    { key: 'bouwjaar', raw: 'bouwjaar', src: '3DBAG oorspronkelijkbouwjaar where the 3D tiles carry it', label: 'Construction year', type: 'num', isYear: true, get: (b, f, layer) => layer.geometryYear(f) ?? numOrU(b?.bouwjaar) },
-    { key: 'units', raw: 'aantal_verblijfsobjecten', label: 'Units per building (verblijfsobjecten)', type: 'num', bag: true, get: (b) => numOrU(b?.aantal_verblijfsobjecten) },
-    { key: 'use', raw: 'gebruiksdoel', label: 'Use (gebruiksdoel)', type: 'cat', cats: USE_CATS, bag: true, get: (b) => (b ? useCategory(b.gebruiksdoel) : undefined) },
-    { key: 'status', raw: 'status', label: 'Status', type: 'cat', cats: STATUS_CATS, bag: true, get: (b) => (b ? statusCategory(b.status) : undefined) },
-    { key: 'area', raw: 'oppervlakte', src: 'sum over the verblijfsobjecten', label: 'Floor area, total (m²)', type: 'num', unit: ' m²', bag: true, vbo: true, get: (b) => (b && b.vboN ? b.opp : undefined) },
-    { key: 'area_unit', raw: 'oppervlakte', src: 'sum ÷ number of verblijfsobjecten', label: 'Floor area per unit (m²)', type: 'num', unit: ' m²', bag: true, vbo: true, get: (b) => (b && b.vboN ? b.opp / b.vboN : undefined) },
+    { key: 'bouwjaar', raw: 'bouwjaar', src: t('3DBAG oorspronkelijkbouwjaar where the 3D tiles carry it'), label: t('Construction year'), type: 'num', isYear: true, get: (b, f, layer) => layer.geometryYear(f) ?? numOrU(b?.bouwjaar) },
+    { key: 'units', raw: 'aantal_verblijfsobjecten', label: t('Units per building (verblijfsobjecten)'), type: 'num', bag: true, get: (b) => numOrU(b?.aantal_verblijfsobjecten) },
+    { key: 'use', raw: 'gebruiksdoel', label: t('Use (gebruiksdoel)'), type: 'cat', cats: USE_CATS, bag: true, get: (b) => (b ? useCategory(b.gebruiksdoel) : undefined) },
+    { key: 'status', raw: 'status', label: t('Status'), type: 'cat', cats: STATUS_CATS, bag: true, get: (b) => (b ? statusCategory(b.status) : undefined) },
+    { key: 'area', raw: 'oppervlakte', src: t('sum over the verblijfsobjecten'), label: t('Floor area, total (m²)'), type: 'num', unit: ' m²', bag: true, vbo: true, get: (b) => (b && b.vboN ? b.opp : undefined) },
+    { key: 'area_unit', raw: 'oppervlakte', src: t('sum ÷ number of verblijfsobjecten'), label: t('Floor area per unit (m²)'), type: 'num', unit: ' m²', bag: true, vbo: true, get: (b) => (b && b.vboN ? b.opp / b.vboN : undefined) },
   ];
 
   // ---------------------------------------------------------------- loading
@@ -128,10 +130,10 @@ export function createBagSource({ ui, net, sources, view, buildings }) {
     yearOf: (id) => numOrU(on() ? recs.get(id)?.bouwjaar : undefined),
     update,
     note(c) {
-      if (c.def.provider === provider && c.def.bag && !on()) return `BAG source is switched off: “${c.def.label}” shows as no value.`;
-      if (c.def.provider === provider && c.def.bag && c.height > BAG.ATTR_HEIGHT) return `Zoom in below ~${BAG.ATTR_HEIGHT / 1000} km to load BAG attributes for “${c.def.label}”.`;
+      if (c.def.provider === provider && c.def.bag && !on()) return t('BAG source is switched off: “{name}” shows as no value.', { name: c.def.label });
+      if (c.def.provider === provider && c.def.bag && c.height > BAG.ATTR_HEIGHT) return t('Zoom in below ~{km} km to load BAG attributes for “{name}”.', { km: BAG.ATTR_HEIGHT / 1000, name: c.def.label });
       if (!on()) return null;
-      return `${NUM_FMT.format(recs.size)} BAG buildings with attributes loaded${active || queue.length ? ' (loading…)' : ''}.`;
+      return t(active || queue.length ? '{n} BAG buildings with attributes loaded (loading…).' : '{n} BAG buildings with attributes loaded.', { n: NUM_FMT.format(recs.size) });
     },
     exportColumns: () => ['bag_bouwjaar', 'bag_status', 'bag_gebruiksdoel', 'bag_verblijfsobjecten', 'bag_oppervlakte_m2'],
     exportProps(id) {
@@ -156,11 +158,11 @@ export function createBagSource({ ui, net, sources, view, buildings }) {
       const row = (label, v, raw) => `<tr><td><span class="vn"><span class="k">${raw}</span><span class="d">${label}</span></span></td><td>${v ?? '<span class="code">n/a</span>'}</td></tr>`;
       let html = '<table class="detail-table">';
       if (b) {
-        html += row('Construction year', esc(b.bouwjaar), 'bouwjaar') + row('Status', esc(b.status), 'status') + row('Use', esc(b.gebruiksdoel), 'gebruiksdoel')
-          + row('Units', esc(b.aantal_verblijfsobjecten), 'aantal_verblijfsobjecten')
-          + row('Floor area, total (m²)', b.vboN ? NUM_FMT.format(b.opp) : undefined, 'oppervlakte');
-      } else if (!on()) html += '<tr><td colspan="2" class="note">BAG source is switched off.</td></tr>';
-      else html += `<tr><td colspan="2" class="note">BAG attributes load when you zoom in below ~${BAG.ATTR_HEIGHT / 1000} km with a BAG colour feature (or the year filter) selected.</td></tr>`;
+        html += row(t('Construction year'), esc(b.bouwjaar), 'bouwjaar') + row(t('Status'), esc(b.status), 'status') + row(t('Use'), esc(b.gebruiksdoel), 'gebruiksdoel')
+          + row(t('Units'), esc(b.aantal_verblijfsobjecten), 'aantal_verblijfsobjecten')
+          + row(t('Floor area, total (m²)'), b.vboN ? NUM_FMT.format(b.opp) : undefined, 'oppervlakte');
+      } else if (!on()) html += `<tr><td colspan="2" class="note">${t('BAG source is switched off.')}</td></tr>`;
+      else html += `<tr><td colspan="2" class="note">${t('BAG attributes load when you zoom in below ~{km} km with a BAG colour feature (or the year filter) selected.', { km: BAG.ATTR_HEIGHT / 1000 })}</td></tr>`;
       return html + '</table>';
     },
   };
@@ -170,13 +172,13 @@ export function createBagSource({ ui, net, sources, view, buildings }) {
   return {
     key: 'bag',
     title: 'BAG',
-    sub: 'Buildings & units (panden, verblijfsobjecten) · via PDOK',
+    sub: t('Buildings & units (panden, verblijfsobjecten) · via PDOK'),
     links: [
-      { label: 'Dataset & metadata', href: 'https://data.overheid.nl/dataset/10491-bag' },
+      { label: t('Dataset & metadata'), href: 'https://data.overheid.nl/dataset/10491-bag' },
       { label: 'API', href: 'https://api.pdok.nl/kadaster/bag/ogc/v2/' },
-      { label: 'Licence: Public Domain Mark 1.0', href: 'https://creativecommons.org/publicdomain/mark/1.0/' },
+      { label: t('Licence: Public Domain Mark 1.0'), href: 'https://creativecommons.org/publicdomain/mark/1.0/' },
     ],
-    attribution: 'BAG, Kadaster (public domain)',
+    attribution: t('BAG, Kadaster (public domain)'),
     check: () => net.fetchJSON(`${BAG.API}/pand/items?f=json&limit=1`, null, 8000),
     provider,
     setEnabled(enabled) { if (!enabled) clearQueue(); buildings.changed(); },

@@ -15,11 +15,12 @@ import { createTdbagSource } from './sources/3dbag/index.js';
 import { createFigureExporter } from './core/export/figure.js';
 import { createShare } from './core/share.js';
 import { createTour } from './core/tour.js';
-import { t, translateDom, mountLangSwitch } from './core/i18n.js';
+import { t, lang, translateDom, mountLangSwitch } from './core/i18n.js';
 
 export async function start() {
   const Cesium = window.Cesium;
   translateDom(document.body);         // the static texts of index.html, in the chosen language (EN / NL / TR)
+  if (lang !== 'en') document.querySelectorAll('a[href="about.html"]').forEach((a) => { a.href = `about-${lang}.html`; });   // About page in that language
   const { bus, store } = createBus();
   const ui = createUI({ bus });
   const sources = createSources({ ui, bus });

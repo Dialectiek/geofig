@@ -3,7 +3,7 @@
 import { addTranslationRows } from '../../core/i18n.js';
 
 addTranslationRows([
-  ['3D building models (3D Tiles) · v2025.09.03', '3D-gebouwmodellen (3D Tiles) · v2025.09.03', '3B bina modelleri (3D Tiles) · v2025.09.03'],
+  ['3D building models (3D Tiles) · v2025.09.03', '3D-gebouwmodellen (3D Tiles) · v2025.09.03', '3 boyutlu bina modelleri (3D Tiles) · v2025.09.03'],
   ['Website', 'Website', 'Web sitesi'],
   ['Documentation', 'Documentatie', 'Belgeler'],
   ['3DBAG by 3DGI and TU Delft (CC BY 4.0)', '3DBAG door 3DGI en TU Delft (CC BY 4.0)', '3DBAG: 3DGI ve TU Delft (CC BY 4.0)'],
