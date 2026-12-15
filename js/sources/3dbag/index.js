@@ -218,7 +218,7 @@ export function createTdbagSource({ Cesium, bus, ui, sources, view, buildings })
       const ids = Object.keys(props || {});
       if (!ids.length) return '';
       let html = '<h3 style="font-size:13px;margin:12px 0 4px">3DBAG attributes</h3><table class="detail-table">';
-      for (const k of ids.sort()) html += `<tr><td>${esc(TD_LABELS[k] || k)}</td><td>${cell(k, props[k])}</td></tr>`;
+      for (const k of ids.sort()) html += `<tr><td><span class="vn"><span class="k">${esc(k)}</span>${TD_LABELS[k] ? `<span class="d">${esc(TD_LABELS[k])}</span>` : ''}</span></td><td>${cell(k, props[k])}</td></tr>`;
       return html + '</table>';
     },
   };

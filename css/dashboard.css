@@ -217,3 +217,27 @@ button.info-i[hidden]{display:none}
 .tour-hint-x{border:0;background:none;color:#d9c7d4;font-size:12px;cursor:pointer;padding:4px 6px}
 .tour-hint-x:hover{color:#fff}
 @keyframes tour-hint-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+/* value names: raw name with its description underneath (picker, Selected tab, legend) */
+.vn{display:flex;flex-direction:column;min-width:0}
+.vn .k{font:12px/1.35 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#191919;overflow-wrap:anywhere}
+.vn .d{font-size:11px;line-height:1.35;color:#6f6f6f}
+.legend-raw{font:11px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#6f6f6f;margin:-2px 0 4px}
+/* searchable picker that replaces a <select> (core/picker.js) */
+.pk{position:relative}
+.pk-btn{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;padding:6px 10px;border:1px solid #d6d6d0;border-radius:6px;background:#fff;font:inherit;cursor:pointer}
+.pk-btn:hover{border-color:#b9b9b2}
+.pk-btn[aria-expanded="true"]{border-color:var(--fig-purple)}
+.pk-btn .k{font-size:13px}
+.pk-chev{font-style:normal;color:#777;flex:none}
+.pk-pop{position:fixed;z-index:8000;min-width:220px;box-sizing:border-box;background:#fff;border:1px solid #d6d6d0;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.14);padding:6px 0 4px}
+.pk-pop[hidden]{display:none}
+.pk-find{display:block;width:calc(100% - 16px);box-sizing:border-box;margin:0 8px 4px;padding:5px 8px;border:1px solid #e2e2de;border-radius:6px;font:inherit;font-size:12.5px}
+.pk-list{list-style:none;margin:0;padding:0;max-height:320px;overflow-y:auto}
+.pk-grp{font-size:11px;color:#8a6f84;padding:6px 10px 2px;text-transform:uppercase;letter-spacing:.03em}
+.pk-it{display:flex;flex-direction:column;padding:4px 10px 4px 14px;cursor:pointer}
+.pk-it.on,.pk-it:hover{background:#f6ecf1}
+.pk-it[aria-selected="true"] .k{color:var(--fig-purple);font-weight:600}
+.pk-it .k{font:12px/1.35 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#191919;overflow-wrap:anywhere}
+.pk-it .d{font-size:11px;line-height:1.35;color:#6f6f6f}
+.pk-none{padding:6px 12px;font-size:12px;color:#777}
+.detail-table .vn .k{font-size:11.5px}

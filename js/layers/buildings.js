@@ -22,6 +22,7 @@
 import { CONFIG } from '../core/config.js';
 import { fmtShort, esc, debounce } from '../core/util.js';
 import { buildScale, scaleLegendHtml, scaleLegendRows, CAT_COLORS, PALETTES } from '../core/palettes.js';
+import { attachPicker } from '../core/picker.js';
 
 const BLD_SPECTRUM = PALETTES.whiteblack;   // buildings have their own spectrum, independent of the area map
 const BLD_NODATA = '#c9d9e6';               // no value (or attributes not loaded yet): pale blue, apart from the gray ramp
@@ -116,7 +117,7 @@ export function createBuildingLayer({ Cesium, bus, store, ui, sources, view, exp
   function renderLegend() {
     if (!visible()) { legendEl.innerHTML = ''; return; }
     const def = featureDef();
-    let html = `<div class="legend-title">Buildings · ${esc(def.label)}</div>`;
+    let html = `<div class="legend-title">Buildings · ${esc(def.label)}</div>${def.type !== 'none' ? `<div class="legend-raw">${esc(rawName(def))}</div>` : ''}`;
     if (def.type === 'num' && (B.scale?.type === 'classes' || B.scale?.type === 'continuous')) html += scaleLegendHtml(B.scale, (v) => fmtVal(def, v), def.unit || '', BLD_SPECTRUM);
     else if (def.type === 'cat' && B.cats) for (const c of B.cats) html += `<div class="legend-row"><span class="sw" style="background:${c.css}"></span>${esc(c.label)}</div>`;
     else if (def.type === 'num') html += '<p class="note" style="margin:0">No values loaded yet.</p>';
@@ -190,6 +191,8 @@ export function createBuildingLayer({ Cesium, bus, store, ui, sources, view, exp
   });
 
   // ---------------------------------------------------------------- controls
+  // the raw attribute name of a colour feature (BAG `raw`, 3DBAG `prop`), shown in the menu, legend and Selected tab
+  const rawName = (d) => d.raw || d.prop || d.key;
   function buildColorSelect() {
     if (!el.color) return;
     const opt = (d) => `<option value="${d.key}"${d.key === B.color ? ' selected' : ''}>${esc(d.label)}</option>`;
@@ -222,6 +225,15 @@ export function createBuildingLayer({ Cesium, bus, store, ui, sources, view, exp
     el.yearCbs.addEventListener('change', () => { B.yearFromCbs = el.yearCbs.checked; el.year.disabled = B.yearFromCbs; showYear(); recolorSoon(); refreshSoon(); });
     el.color.addEventListener('change', () => { B.color = el.color.value; recolorSoon(); refreshSoon(); });
     buildColorSelect();
+    // the colour menu shows each attribute's raw name with its description underneath, and can be searched
+    attachPicker(el.color, {
+      label: 'Colour buildings by',
+      describe: (o) => {
+        const d = featureDef(o.value);
+        if (d === PLAIN) return { k: 'none', d: PLAIN.label };
+        return { k: rawName(d), d: [d.label !== rawName(d) ? d.label : '', d.src].filter(Boolean).join(' · ') };
+      },
+    });
     showYear();
     renderNote();
 

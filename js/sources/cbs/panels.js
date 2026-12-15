@@ -3,7 +3,7 @@
 import { NUM_FMT, fmt, fmtShort, quantile, esc } from '../../core/util.js';
 import { scaleLegendHtml } from '../../core/palettes.js';
 import { statTilesHtml, histogramSvg } from '../../core/charts.js';
-import { codeStatus, INDICATORS } from './indicators.js';
+import { codeStatus, INDICATORS, describeIndicator } from './indicators.js';
 import { STATUS, CODE_WORD } from './config.js';
 
 export const describe = (r, ind) => (r.s === 'ok' ? (r.label || fmt(r.v, ind)) : STATUS[r.s].label);
@@ -11,7 +11,7 @@ export const describe = (r, ind) => (r.s === 'ok' ? (r.label || fmt(r.v, ind)) :
 export function legendHtml(c) {
   const { S, ind } = c, level = c.L(), scale = level.scale;
   const f = (v) => fmtShort(v, ind);
-  let html = `<div class="legend-title">${esc(ind.label)} · ${level.label} · ${S.year}</div>`;
+  let html = `<div class="legend-title">${esc(ind.label)} · ${level.label} · ${S.year}</div><div class="legend-raw">${esc(ind.key)}</div>`;
   if (c.years.isPending(S.year)) {
     html += `<p class="note" style="margin:0 0 6px">${S.year} is not published by CBS yet. Drawn on ${c.years.dataYearFor(S.year)} boundaries, all gray.</p>`;
   } else if (scale?.type === 'continuous' || scale?.type === 'classes') {
@@ -71,7 +71,8 @@ export function detailHtml(c, f, inViewVals) {
   html += '<table class="detail-table">';
   for (const d of INDICATORS) {
     const x = c.evaluate(f, d, level.key);
-    html += `<tr><td>${esc(d.label)}</td><td>${x.s === 'ok' ? (x.label || fmt(x.v, d)) : `<span class="code">${CODE_WORD[x.s]}</span>`}</td></tr>`;
+    const sub = d.label !== d.key ? d.label : d.note;   // the readable name (a saved feature: its formula)
+    html += `<tr><td title="${esc(describeIndicator(d).d)}"><span class="vn"><span class="k">${esc(d.key)}</span>${sub ? `<span class="d">${esc(sub)}</span>` : ''}</span></td><td>${x.s === 'ok' ? (x.label || fmt(x.v, d)) : `<span class="code">${CODE_WORD[x.s]}</span>`}</td></tr>`;
   }
   html += '</table><details><summary>All raw fields</summary><table class="detail-table">';
   for (const k of Object.keys(f.properties).sort()) html += `<tr><td>${esc(k)}</td><td>${rawCell(f.properties[k])}</td></tr>`;

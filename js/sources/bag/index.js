@@ -38,13 +38,14 @@ export function createBagSource({ ui, net, sources, view, buildings }) {
 
   // Colour features. get(record, feature, layer) — layer.geometryYear(f): year carried by the geometry (3DBAG).
   // `bag: true` = needs BAG records; `vbo: true` = also verblijfsobjecten.
+  // raw: the BAG attribute name shown in menus and the Selected tab; src: how the value is made, if not one attribute.
   const FEATURES = [
-    { key: 'bouwjaar', label: 'Construction year', type: 'num', isYear: true, get: (b, f, layer) => layer.geometryYear(f) ?? numOrU(b?.bouwjaar) },
-    { key: 'units', label: 'Units per building (verblijfsobjecten)', type: 'num', bag: true, get: (b) => numOrU(b?.aantal_verblijfsobjecten) },
-    { key: 'use', label: 'Use (gebruiksdoel)', type: 'cat', cats: USE_CATS, bag: true, get: (b) => (b ? useCategory(b.gebruiksdoel) : undefined) },
-    { key: 'status', label: 'Status', type: 'cat', cats: STATUS_CATS, bag: true, get: (b) => (b ? statusCategory(b.status) : undefined) },
-    { key: 'area', label: 'Floor area, total (m²)', type: 'num', unit: ' m²', bag: true, vbo: true, get: (b) => (b && b.vboN ? b.opp : undefined) },
-    { key: 'area_unit', label: 'Floor area per unit (m²)', type: 'num', unit: ' m²', bag: true, vbo: true, get: (b) => (b && b.vboN ? b.opp / b.vboN : undefined) },
+    { key: 'bouwjaar', raw: 'bouwjaar', src: '3DBAG oorspronkelijkbouwjaar where the 3D tiles carry it', label: 'Construction year', type: 'num', isYear: true, get: (b, f, layer) => layer.geometryYear(f) ?? numOrU(b?.bouwjaar) },
+    { key: 'units', raw: 'aantal_verblijfsobjecten', label: 'Units per building (verblijfsobjecten)', type: 'num', bag: true, get: (b) => numOrU(b?.aantal_verblijfsobjecten) },
+    { key: 'use', raw: 'gebruiksdoel', label: 'Use (gebruiksdoel)', type: 'cat', cats: USE_CATS, bag: true, get: (b) => (b ? useCategory(b.gebruiksdoel) : undefined) },
+    { key: 'status', raw: 'status', label: 'Status', type: 'cat', cats: STATUS_CATS, bag: true, get: (b) => (b ? statusCategory(b.status) : undefined) },
+    { key: 'area', raw: 'oppervlakte', src: 'sum over the verblijfsobjecten', label: 'Floor area, total (m²)', type: 'num', unit: ' m²', bag: true, vbo: true, get: (b) => (b && b.vboN ? b.opp : undefined) },
+    { key: 'area_unit', raw: 'oppervlakte', src: 'sum ÷ number of verblijfsobjecten', label: 'Floor area per unit (m²)', type: 'num', unit: ' m²', bag: true, vbo: true, get: (b) => (b && b.vboN ? b.opp / b.vboN : undefined) },
   ];
 
   // ---------------------------------------------------------------- loading
@@ -152,12 +153,12 @@ export function createBagSource({ ui, net, sources, view, buildings }) {
     },
     detailHtml(id) {
       const b = on() ? recs.get(id) : null;
-      const row = (k, v) => `<tr><td>${k}</td><td>${v ?? '<span class="code">n/a</span>'}</td></tr>`;
+      const row = (label, v, raw) => `<tr><td><span class="vn"><span class="k">${raw}</span><span class="d">${label}</span></span></td><td>${v ?? '<span class="code">n/a</span>'}</td></tr>`;
       let html = '<table class="detail-table">';
       if (b) {
-        html += row('Construction year', esc(b.bouwjaar)) + row('Status', esc(b.status)) + row('Use (gebruiksdoel)', esc(b.gebruiksdoel))
-          + row('Units (verblijfsobjecten)', esc(b.aantal_verblijfsobjecten))
-          + row('Floor area, total (m²)', b.vboN ? NUM_FMT.format(b.opp) : undefined);
+        html += row('Construction year', esc(b.bouwjaar), 'bouwjaar') + row('Status', esc(b.status), 'status') + row('Use', esc(b.gebruiksdoel), 'gebruiksdoel')
+          + row('Units', esc(b.aantal_verblijfsobjecten), 'aantal_verblijfsobjecten')
+          + row('Floor area, total (m²)', b.vboN ? NUM_FMT.format(b.opp) : undefined, 'oppervlakte');
       } else if (!on()) html += '<tr><td colspan="2" class="note">BAG source is switched off.</td></tr>';
       else html += `<tr><td colspan="2" class="note">BAG attributes load when you zoom in below ~${BAG.ATTR_HEIGHT / 1000} km with a BAG colour feature (or the year filter) selected.</td></tr>`;
       return html + '</table>';

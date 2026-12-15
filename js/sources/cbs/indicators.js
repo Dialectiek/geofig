@@ -4,7 +4,9 @@
 //   -99997  secret / suppressed for privacy     -> status 'secret'       (drawn white)
 //   -99995  published in a later CBS version    -> status 'pending'      (drawn gray; null / missing field too)
 //   -99991  no longer published at this level   -> status 'discontinued' (no fill)
-// An indicator: { group, key, label, compute(props, feature) -> { s, v, label? }, levels?, unit, decimals, domain?, note }
+// An indicator: { group, key, label, compute(props, feature) -> { s, v, label? }, levels?, unit, decimals, domain?, note,
+//   src }  src: where the value comes from, in CBS field names (the key itself for a plain CBS field; e.g.
+//   "a ÷ b" for a percentage). Shown under the name in the indicator picker and the Selected tab.
 export const GAS_KWH_PER_M3 = 9.77;
 
 export function codeStatus(v) {
@@ -31,13 +33,13 @@ export function combine(parts) {
 }
 export function ratio(num, den, scale = 100) {
   const fn = raw(num), fd = raw(den);
-  return (p) => {
+  return Object.assign((p) => {
     const a = fn(p), b = fd(p);
     const s = combine([a, b]);
     if (s !== 'ok') return { s };
     if (b.v <= 0) return { s: 'secret' };
     return { s, v: (a.v / b.v) * scale };
-  };
+  }, { src: `${num} ÷ ${den}${scale === 100 ? ' × 100' : ''}` });
 }
 export function incomeBand(p) {
   const v = p.mediaan_inkomen_huishouden;
@@ -49,23 +51,32 @@ export function incomeBand(p) {
   if (!m) return { s: 'discontinued', label: v };
   return { s: 'ok', v: (Number(m[1]) + Number(m[2])) / 2, label: v };
 }
+incomeBand.src = 'mediaan_inkomen_huishouden (midpoint of the band)';
 
 // ------------------------------------------------------------------ indicators
 export const I = (group, key, label, opts = {}) => ({
   group, key, label, compute: opts.compute || raw(key), levels: opts.levels || null,
   unit: opts.unit || '', decimals: opts.decimals ?? 0, domain: opts.domain || null, note: opts.note || '',
+  src: opts.src || opts.compute?.src || (opts.compute ? '' : key),
 });
+// Raw name and description of an indicator, as shown in the picker and the Selected tab: { k, d }.
+export function describeIndicator(d) {
+  const parts = [];
+  if (d.label && d.label !== d.key) parts.push(d.label);
+  if (d.src && d.src !== d.key) parts.push(d.src); else if (d.note) parts.push(d.note);
+  return { k: d.key, d: parts.join(' · ') };
+}
 export const INDICATORS = [
   I('Energy', 'gemiddeld_gasverbruik_woning', 'Gas use per dwelling (m³)', { unit: ' m³' }),
   I('Energy', 'gas_kwh', 'Gas use per dwelling (kWh)', {
     compute: (p) => { const r = raw('gemiddeld_gasverbruik_woning')(p); return r.s === 'ok' ? { s: 'ok', v: r.v * GAS_KWH_PER_M3 } : r; },
-    unit: ' kWh', note: `Converted at ${GAS_KWH_PER_M3} kWh/m³.`,
+    unit: ' kWh', note: `Converted at ${GAS_KWH_PER_M3} kWh/m³.`, src: `gemiddeld_gasverbruik_woning × ${GAS_KWH_PER_M3}`,
   }),
   I('Energy', 'gemiddeld_elektriciteitsverbruik_woning', 'Electricity use per dwelling (kWh)', { unit: ' kWh' }),
   I('Population', 'aantal_inwoners', 'Residents', { note: 'A count: PC4 totals are much larger than PC6 values, so each level has its own scale.' }),
   I('Population', 'density', 'Residents per km²', {
     compute: (p, f) => { const r = raw('aantal_inwoners')(p); return r.s !== 'ok' ? r : f._areaKm2 > 0 ? { s: 'ok', v: r.v / f._areaKm2 } : { s: 'secret' }; },
-    note: 'Area computed from the polygon.',
+    note: 'Area computed from the polygon.', src: 'aantal_inwoners ÷ area of the postcode (km²)',
   }),
   I('Population', 'pct_65plus', 'Residents 65+ (%)', { compute: ratio('aantal_inwoners_65_jaar_en_ouder', 'aantal_inwoners'), unit: '%', decimals: 1 }),
   I('Population', 'pct_0_15', 'Residents 0–15 (%)', { compute: ratio('aantal_inwoners_0_tot_15_jaar', 'aantal_inwoners'), unit: '%', decimals: 1 }),

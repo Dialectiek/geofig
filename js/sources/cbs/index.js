@@ -14,7 +14,8 @@ import { PALETTES, PALETTE_LABELS, buildScale, recolorScale, scaleLegendRows } f
 import { featureMeta, polygonsOf, bboxIntersects } from '../../core/geo.js';
 import { CBS, STATUS, PENDING_BW, createLevels, levelForHeight } from './config.js';
 import { createYears } from './years.js';
-import { codeStatus, INDICATORS, I, RAW_GROUP, SKIP_RAW, indicatorByKey, raw } from './indicators.js';
+import { codeStatus, INDICATORS, I, RAW_GROUP, SKIP_RAW, indicatorByKey, raw, describeIndicator } from './indicators.js';
+import { attachPicker } from '../../core/picker.js';
 import { createFeatures } from './features.js';
 import { createAreaPrimitives } from './areas.js';
 import { legendHtml, distributionHtml, detailHtml, describe } from './panels.js';
@@ -444,6 +445,11 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
     el.reverse = q('reverse'); el.view = q('view-mode'); el.maxHeight = q('max-height'); el.maxHeightVal = q('max-height-val');
 
     el.indicator.addEventListener('change', () => { S.indicator = el.indicator.value; unlockAll(); showNote(); renderFeatures(); recompute(); });
+    // The indicator menu shows each value's raw name with its description underneath, and can be searched.
+    attachPicker(el.indicator, {
+      label: 'Indicator',
+      describe: (o) => { const d = indicatorByKey.get(o.value); return d ? describeIndicator(d) : { k: o.value, d: 'raw CBS field' }; },
+    });
     // "+ feature": a named formula that becomes an indicator (features.js); saving selects it.
     const fq = (id) => fb.querySelector(`#${id}`), help = fq('feat-msg').textContent;
     let editing = null;   // name of the feature being edited
