@@ -2,6 +2,7 @@
 // asks each registered layer in turn whether it owns what is under the mouse.
 import { CONFIG, BASEMAPS, OSM_URL } from './config.js';
 import { boxAround } from './util.js';
+import { t } from './i18n.js';
 
 export function createViewer({ Cesium, ui, bus }) {
   const viewer = new Cesium.Viewer('map', {
@@ -48,9 +49,9 @@ export function createViewer({ Cesium, ui, bus }) {
       provider.errorEvent.addEventListener(() => {
         if (basemapKey !== key || Date.now() - started > 20000 || ++errors !== 8) return;
         if (idx + 1 < bm.urls.length) {
-          if (bm.urls[idx + 1] === OSM_URL) ui.toast(`“${bm.label}” could not be loaded; showing OpenStreetMap instead.`);
+          if (bm.urls[idx + 1] === OSM_URL) ui.toast(t('“{map}” could not be loaded; showing OpenStreetMap instead.', { map: t(bm.label) }));
           setBasemap(key, idx + 1);
-        } else ui.toast(`Background map “${bm.label}” could not be loaded. Pick another one under Map → Background map.`);
+        } else ui.toast(t('Background map “{map}” could not be loaded. Pick another one under Map → Background map.', { map: t(bm.label) }));
       });
       viewer.imageryLayers.add(new Cesium.ImageryLayer(provider));
     }
@@ -58,8 +59,8 @@ export function createViewer({ Cesium, ui, bus }) {
   }
   function mountBasemapControl(container) {
     container.insertAdjacentHTML('beforeend', `
-      <label class="lbl" for="basemap">Background map</label>
-      <select id="basemap">${Object.entries(BASEMAPS).map(([k, b]) => `<option value="${k}"${k === basemapKey ? ' selected' : ''}>${b.label}</option>`).join('')}</select>`);
+      <label class="lbl" for="basemap">${t('Background map')}</label>
+      <select id="basemap">${Object.entries(BASEMAPS).map(([k, b]) => `<option value="${k}"${k === basemapKey ? ' selected' : ''}>${t(b.label)}</option>`).join('')}</select>`);
     basemapSelect = container.querySelector('#basemap');
     basemapSelect.addEventListener('change', (e) => setBasemap(e.target.value));
   }
@@ -113,7 +114,7 @@ export function createViewer({ Cesium, ui, bus }) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'cesium-button cesium-toolbar-button pc6-reset-view';
-    btn.title = 'Reset view to the whole Netherlands';
+    btn.title = t('Reset view to the whole Netherlands');
     btn.setAttribute('aria-label', btn.title);
     btn.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><circle cx="12" cy="12" r="2.5"/></svg>';
     btn.addEventListener('click', () => viewer.camera.flyTo({ destination: Cesium.Rectangle.fromDegrees(...CONFIG.NL_RECT), duration: 1.2 }));

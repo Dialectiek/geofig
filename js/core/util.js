@@ -1,6 +1,7 @@
+import { locale } from './i18n.js';
 // Small helpers shared by all modules.
 export const $ = (id) => document.getElementById(id);
-export const NUM_FMT = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 0 });
+export const NUM_FMT = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });   // numbers in the interface language
 export const rad = (d) => (d * Math.PI) / 180;
 export const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 export const numOrU = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? undefined : Number(v));
@@ -14,13 +15,13 @@ export function quantile(sorted, q) {
 // fmt: full value with unit; fmtShort: compact (legend ticks, histogram axes). `d` = { unit, decimals }.
 export function fmt(v, d) {
   if (!Number.isFinite(v)) return '–';
-  return new Intl.NumberFormat('en-GB', { minimumFractionDigits: d.decimals || 0, maximumFractionDigits: d.decimals || 0 }).format(v) + (d.unit || '');
+  return new Intl.NumberFormat(locale, { minimumFractionDigits: d.decimals || 0, maximumFractionDigits: d.decimals || 0 }).format(v) + (d.unit || '');
 }
 export function fmtShort(v, d) {
   if (!Number.isFinite(v)) return '–';
   const a = Math.abs(v), dec = d.decimals || 0;
   const digits = a >= 100 ? 0 : a >= 10 ? Math.min(1, dec) : Math.max(1, dec);
-  return new Intl.NumberFormat('en-GB', { maximumFractionDigits: digits }).format(v);
+  return new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(v);
 }
 
 export function debounce(fn, ms) {

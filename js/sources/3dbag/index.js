@@ -2,6 +2,8 @@
 // building layer and also an attribute provider (the attributes carried by the tiles: roof heights, volumes, …).
 import { numOrU, quantile, debounce, esc } from '../../core/util.js';
 import { id16Of } from '../bag/index.js';
+import './lang.js';
+import { t, locale } from '../../core/i18n.js';
 
 const TDBAG = {
   BASE: 'https://data.3dbag.nl/v20250903/cesium3dtiles',   // + /lod12|lod13|lod22/tileset.json
@@ -10,12 +12,12 @@ const TDBAG = {
   GEOID_NL: 43,         // m: NAP → ellipsoid, approximately, in NL
 };
 const TD_LABELS = {
-  b3_h_dak_max: 'Roof height, max (m)', b3_h_dak_50p: 'Roof height, median (m)', b3_h_dak_70p: 'Roof height, 70th pct (m)',
-  b3_h_dak_min: 'Roof height, min (m)', b3_h_maaiveld: 'Ground level (m NAP)', b3_opp_grond: 'Ground area (m²)',
-  b3_opp_dak_plat: 'Flat roof area (m²)', b3_opp_dak_schuin: 'Sloped roof area (m²)', b3_opp_buitenmuur: 'Outer wall area (m²)',
-  b3_opp_scheidingsmuur: 'Party wall area (m²)', b3_bouwlagen: 'Storeys (estimate)', b3_dak_type: 'Roof type',
-  b3_volume_lod22: 'Volume LoD2.2 (m³)', b3_volume_lod12: 'Volume LoD1.2 (m³)', b3_volume_lod13: 'Volume LoD1.3 (m³)',
-  oorspronkelijkbouwjaar: 'Construction year (3DBAG)',
+  b3_h_dak_max: t('Roof height, max (m)'), b3_h_dak_50p: t('Roof height, median (m)'), b3_h_dak_70p: t('Roof height, 70th pct (m)'),
+  b3_h_dak_min: t('Roof height, min (m)'), b3_h_maaiveld: t('Ground level (m NAP)'), b3_opp_grond: t('Ground area (m²)'),
+  b3_opp_dak_plat: t('Flat roof area (m²)'), b3_opp_dak_schuin: t('Sloped roof area (m²)'), b3_opp_buitenmuur: t('Outer wall area (m²)'),
+  b3_opp_scheidingsmuur: t('Party wall area (m²)'), b3_bouwlagen: t('Storeys (estimate)'), b3_dak_type: t('Roof type'),
+  b3_volume_lod22: t('Volume LoD2.2 (m³)'), b3_volume_lod12: t('Volume LoD1.2 (m³)'), b3_volume_lod13: t('Volume LoD1.3 (m³)'),
+  oorspronkelijkbouwjaar: t('Construction year (3DBAG)'),
 };
 const TD_SKIP = /^(identificatie|fid|id|begingeldigheid|eindgeldigheid|eindregistratie|tijdstipregistratie|documentdatum|documentnummer|voorkomenidentificatie|b3_pand_deel_id|b3_dd_id|rdf_seealso|tile_id)$/i;
 const tileProp = (feat, name) => { try { return feat.getProperty(name); } catch (e) { return undefined; } };
@@ -77,7 +79,7 @@ export function createTdbagSource({ Cesium, bus, ui, sources, view, buildings })
     } catch (e) {
       T.error = true;
       sources.setState('3dbag', 'offline');
-      ui.toast(`3DBAG buildings could not be loaded (${e.message || e}).`);
+      ui.toast(t('3DBAG buildings could not be loaded ({error}).', { error: e.message || e }));
     }
     T.loading = false;
     buildings.refresh();
@@ -162,10 +164,10 @@ export function createTdbagSource({ Cesium, bus, ui, sources, view, buildings })
     vals.sort((a, b) => a - b);
     return vals.length ? quantile(vals, 0.5) : undefined;
   }
-  const note = (t) => ui.setInfo(el.groundInfo, t);   // how the buildings were placed: behind the (i) next to auto height
+  const note = (text) => ui.setInfo(el.groundInfo, text);   // how the buildings were placed: behind the (i) next to auto height
   function updateGround() {
     if (!T.tileset) return;
-    if (!T.autoGround) { T.groundShift = 0; note('Auto height off: buildings at their stored heights.'); applyOffset(); return; }
+    if (!T.autoGround) { T.groundShift = 0; note(t('Auto height off: buildings at their stored heights.')); applyOffset(); return; }
     if (!buildings.visible()) return;
     // Flat views (camera pitch above −25°) mostly hit walls, which under-estimate the ground: keep an existing snap then.
     if (T.groundMode === 'snap' && viewer.camera.pitch > Cesium.Math.toRadians(-25)) { applyOffset(); return; }
@@ -174,12 +176,12 @@ export function createTdbagSource({ Cesium, bus, ui, sources, view, buildings })
       const shift = Math.round((TDBAG.GROUND_TARGET - snap.h) * 2) / 2;
       if (Math.abs(shift - T.groundShift) >= 0.5 || T.groundMode !== 'snap') T.groundShift = shift;
       T.groundMode = 'snap';
-      note(`Snapped to the map: buildings shifted ${T.groundShift} m (drawn ground level from ${snap.n} buildings on screen).`);
+      note(t('Snapped to the map: buildings shifted {m} m (drawn ground level from {n} buildings on screen).', { m: T.groundShift, n: snap.n }));
     } else if (T.groundMode !== 'snap') {
       const g = medianNapGround();
       T.groundShift = Math.round((TDBAG.GROUND_TARGET - TDBAG.GEOID_NL - (g ?? 0)) * 2) / 2;
       T.groundMode = 'approx';
-      note(`Approximate height (${g === undefined ? 'no ground-level attribute in the tiles' : 'no buildings to snap to yet'}): shifted ${T.groundShift} m.`);
+      note(t(g === undefined ? 'Approximate height (no ground-level attribute in the tiles): shifted {m} m.' : 'Approximate height (no buildings to snap to yet): shifted {m} m.', { m: T.groundShift }));
     }
     applyOffset();
   }
@@ -195,7 +197,7 @@ export function createTdbagSource({ Cesium, bus, ui, sources, view, buildings })
   const geometry = {
     sourceKey: '3dbag',
     ready: () => !!T.tileset,
-    status: () => (T.loading ? 'Loading 3DBAG buildings…' : !T.tileset ? '3DBAG buildings are not available right now.' : null),
+    status: () => (T.loading ? t('Loading 3DBAG buildings…') : !T.tileset ? t('3DBAG buildings are not available right now.') : null),
     setShow(show) { if (T.tileset && T.tileset.show !== show) { T.tileset.show = show; if (show) groundSoon(); } },
     forEachFeature,
     isPick,
@@ -206,7 +208,7 @@ export function createTdbagSource({ Cesium, bus, ui, sources, view, buildings })
   };
   const cell = (id, v) => {
     if (v === null || v === undefined || v === '') return '<span class="code">n/a</span>';
-    if (typeof v === 'number') return /jaar/i.test(id) ? String(v) : new Intl.NumberFormat('en-GB', { maximumFractionDigits: 2 }).format(v);
+    if (typeof v === 'number') return /jaar/i.test(id) ? String(v) : new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(v);
     return esc(v);
   };
   const provider = {
@@ -217,7 +219,7 @@ export function createTdbagSource({ Cesium, bus, ui, sources, view, buildings })
     detailHtml(id, feature, props) {
       const ids = Object.keys(props || {});
       if (!ids.length) return '';
-      let html = '<h3 style="font-size:13px;margin:12px 0 4px">3DBAG attributes</h3><table class="detail-table">';
+      let html = `<h3 style="font-size:13px;margin:12px 0 4px">${t('3DBAG attributes')}</h3><table class="detail-table">`;
       for (const k of ids.sort()) html += `<tr><td><span class="vn"><span class="k">${esc(k)}</span>${TD_LABELS[k] ? `<span class="d">${esc(TD_LABELS[k])}</span>` : ''}</span></td><td>${cell(k, props[k])}</td></tr>`;
       return html + '</table>';
     },
@@ -226,12 +228,12 @@ export function createTdbagSource({ Cesium, bus, ui, sources, view, buildings })
   // ---------------------------------------------------------------- source contract
   function mount(body) {
     body.insertAdjacentHTML('beforeend', `
-      <div class="lbl lbl-row">Level of detail${ui.info('LoD 1.2 (blocks) is the lightest to load; LoD 1.3 adds roof height steps; LoD 2.2 has full roof shapes.', 'About level of detail')}</div>
-      <div class="seg" id="bld-lod" role="radiogroup" aria-label="3DBAG level of detail">
+      <div class="lbl lbl-row">${t('Level of detail')}${ui.info(t('LoD 1.2 (blocks) is the lightest to load; LoD 1.3 adds roof height steps; LoD 2.2 has full roof shapes.'), t('About level of detail'))}</div>
+      <div class="seg" id="bld-lod" role="radiogroup" aria-label="${t('3DBAG level of detail')}">
         ${['lod12', 'lod13', 'lod22'].map((l) => `<button type="button" role="radio" data-lod="${l}" aria-checked="${l === T.lod}">LoD ${l[3]}.${l[4]}</button>`).join('')}
       </div>
-      <label class="check" style="margin-top:8px"><input id="bld-ground" type="checkbox" checked> Stand buildings on the map (auto height)${ui.info('', 'How the buildings were placed')}</label>
-      <button type="button" class="link" id="bld-resnap">Snap again to this view</button>`);
+      <label class="check" style="margin-top:8px"><input id="bld-ground" type="checkbox" checked> ${t('Stand buildings on the map (auto height)')}${ui.info('', t('How the buildings were placed'))}</label>
+      <button type="button" class="link" id="bld-resnap">${t('Snap again to this view')}</button>`);
     el.groundInfo = body.querySelector('#bld-ground').closest('label').querySelector('.info-i');
     body.querySelector('#bld-ground').addEventListener('change', (e) => { T.autoGround = e.target.checked; updateGround(); });
     body.querySelector('#bld-resnap').addEventListener('click', () => { T.groundMode = null; updateGround(); });
@@ -247,14 +249,14 @@ export function createTdbagSource({ Cesium, bus, ui, sources, view, buildings })
   return {
     key: '3dbag',
     title: '3DBAG',
-    sub: '3D building models (3D Tiles) · v2025.09.03',
+    sub: t('3D building models (3D Tiles) · v2025.09.03'),
     links: [
-      { label: 'Website', href: 'https://3dbag.nl' },
-      { label: 'Documentation', href: 'https://docs.3dbag.nl/en/' },
-      { label: 'Licence: CC BY 4.0', href: 'https://creativecommons.org/licenses/by/4.0/' },
+      { label: t('Website'), href: 'https://3dbag.nl' },
+      { label: t('Documentation'), href: 'https://docs.3dbag.nl/en/' },
+      { label: t('Licence: CC BY 4.0'), href: 'https://creativecommons.org/licenses/by/4.0/' },
     ],
-    attribution: '3DBAG by 3DGI and TU Delft (CC BY 4.0)',
-    check: () => (T.readyPromise || Promise.resolve()).then(() => { if (T.error || !T.tileset) throw new Error('3DBAG unavailable'); }),
+    attribution: t('3DBAG by 3DGI and TU Delft (CC BY 4.0)'),
+    check: () => (T.readyPromise || Promise.resolve()).then(() => { if (T.error || !T.tileset) throw new Error(t('3DBAG unavailable')); }),
     mount,
     setEnabled: () => buildings.refresh(),
     start() { T.readyPromise = loadTileset(); },

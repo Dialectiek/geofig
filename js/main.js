@@ -15,9 +15,11 @@ import { createTdbagSource } from './sources/3dbag/index.js';
 import { createFigureExporter } from './core/export/figure.js';
 import { createShare } from './core/share.js';
 import { createTour } from './core/tour.js';
+import { t, translateDom, mountLangSwitch } from './core/i18n.js';
 
 export async function start() {
   const Cesium = window.Cesium;
+  translateDom(document.body);         // the static texts of index.html, in the chosen language (EN / NL / TR)
   const { bus, store } = createBus();
   const ui = createUI({ bus });
   const sources = createSources({ ui, bus });
@@ -27,7 +29,8 @@ export async function start() {
   const exporter = createExportPanel({ ui, bus });
   const figure = createFigureExporter({ view, sources, exporter });
   const share = createShare({ view, sources, filter, exporter, ui });
-  const tour = createTour({ ui });     // "Tour" under the logo; sources add their own steps
+  const tour = createTour({ ui });     // "Help" next to the logo; sources add their own steps
+  mountLangSwitch(document.querySelector('.panel-head'), () => share.link());   // EN · NL · TR under Help; keeps the view
   const ctx = { Cesium, bus, store, ui, sources, net, view, filter, exporter, figure, share, tour };
   
   // Shared layers (used by several sources)
@@ -40,7 +43,7 @@ export async function start() {
   sources.register(createTdbagSource({ ...ctx, buildings }));
   // sources.register(createEpOnlineSource({ ...ctx, buildings }));   // e.g. a future attribute provider
 
-  view.mountBasemapControl(ui.left.block('map-block', 'Map'));
+  view.mountBasemapControl(ui.left.block('map-block', t('Map')));
   mountSearch(ctx);                    // on the map, under the source badges
 
   await share.restoreFromUrl();        // a shared link (#view=…): apply it before the sources start loading

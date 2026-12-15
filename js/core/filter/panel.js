@@ -27,9 +27,10 @@
 import { activeRules, rulesPass, rulesToExpr, fxParse, fxEval, fxTokenize } from './engine.js';
 import { NUM_FMT, quantile, fmtShort, esc, debounce } from '../util.js';
 import { attachAutocomplete } from '../autocomplete.js';
+import { t, translateDom } from '../i18n.js';
 
 const SLIDER_STEPS = 1000;
-const HOW_TO = 'Builder: add a feature range and drag its handles; a handle at the end of a slider means open-ended. % ranges are percentiles of the areas loaded now, 123 ranges are actual values. Add more ranges with AND / OR.\n\nExpression: type conditions with fields, comparisons and AND / OR / NOT (see Syntax).\n\nMissing or suppressed values do not match. With no conditions everything is shown.';
+const HOW_TO = () => t('Builder: add a feature range and drag its handles; a handle at the end of a slider means open-ended. % ranges are percentiles of the areas loaded now, 123 ranges are actual values. Add more ranges with AND / OR.\n\nExpression: type conditions with fields, comparisons and AND / OR / NOT (see Syntax).\n\nMissing or suppressed values do not match. With no conditions everything is shown.');
 
 export function createFilterPanel({ ui }) {
   const targets = new Map();      // key -> { target, st: { kind, rules, expr, compiled, mode }, stats: Map, report }
@@ -40,10 +41,10 @@ export function createFilterPanel({ ui }) {
   root.className = 'block';
   root.id = 'flt-block';
   root.innerHTML = `
-    <h2 class="lbl-row">Filter${ui.info(HOW_TO, 'How filtering works')}</h2>
+    <h2 class="lbl-row">Filter${ui.info(HOW_TO(), t('How filtering works'))}</h2>
     <div id="flt-target-row" hidden><label class="lbl" for="flt-target">Filter on</label><select id="flt-target"></select></div>
     <div id="flt-ex-row" hidden>
-      <div class="lbl lbl-row"><label for="flt-examples">Example questions</label>${ui.info('', 'About this example')}</div>
+      <div class="lbl lbl-row"><label for="flt-examples">Example questions</label>${ui.info('', t('About this example'))}</div>
       <select id="flt-examples"><option value="">Try an example…</option></select>
     </div>
     <div class="seg flt-tabs" role="tablist">
@@ -63,11 +64,9 @@ export function createFilterPanel({ ui }) {
       </div>
       <div id="fx-msg" class="fx-msg"></div>
       <details class="fx-help"><summary>Syntax</summary>
-        <p>Fields autocomplete as you type (↑ ↓, Enter or Tab).</p>
-        <p><code>&gt; &gt;= &lt; &lt;= = !=</code> compare numbers (text: = / != ignore case) ·
-        <code>~</code> / <code>!~</code> regex match / no match on the text value, e.g. <code>postcode6 ~ "^18[0-2]"</code> ·
-        <code>AND OR NOT ( )</code>; without brackets AND goes before OR.</p>
-        <p>A missing or suppressed value makes a comparison false (so <code>NOT</code> includes it).</p>
+        <p>${t('Fields autocomplete as you type (↑ ↓, Enter or Tab).')}</p>
+        <p>${t('<code>&gt; &gt;= &lt; &lt;= = !=</code> compare numbers (text: = / != ignore case) · <code>~</code> / <code>!~</code> regex match / no match on the text value, e.g. <code>postcode6 ~ "^18[0-2]"</code> · <code>AND OR NOT ( )</code>; without brackets AND goes before OR.')}</p>
+        <p>${t('A missing or suppressed value makes a comparison false (so <code>NOT</code> includes it).')}</p>
       </details>
     </div>
     <div class="flt-actions">
@@ -78,7 +77,8 @@ export function createFilterPanel({ ui }) {
       </select>
       <span id="flt-count" class="flt-count"></span>
     </div>`;
-  ui.right.addTab('filter', 'Filter', root, { first: true });
+  translateDom(root);   // the static labels above (Builder, Expression, Clear, …)
+  ui.right.addTab('filter', t('Filter'), root, { first: true });
   const q = (sel) => root.querySelector(sel);
   const el = {
     targetRow: q('#flt-target-row'), target: q('#flt-target'), rows: q('#flt-rows'),
@@ -97,7 +97,7 @@ export function createFilterPanel({ ui }) {
   const api = {
     addTarget(target) {
       targets.set(target.key, { target, st: { kind: 'builder', rules: [], expr: '', compiled: null, mode: 'dim' }, stats: new Map(), report: null });
-      el.target.insertAdjacentHTML('beforeend', `<option value="${target.key}">${esc(target.label)}</option>`);
+      el.target.insertAdjacentHTML('beforeend', `<option value="${target.key}">${esc(t(target.label))}</option>`);
       el.targetRow.hidden = targets.size < 2;
       if (!current) selectTarget(target.key);
     },
@@ -198,7 +198,7 @@ export function createFilterPanel({ ui }) {
   function percentileSvg(r, st) {
     const nb = 30, w = 290, h = 54, pad = 2, bw = (w - 2 * pad) / nb;
     const lo = r.plo ?? 0, hi = r.phi ?? 100;
-    let svg = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(st.info.label)} by percentile">`;
+    let svg = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(t('{name} by percentile', { name: st.info.label }))}">`;
     for (let i = 0; i < nb; i++) {
       const pa = (100 * i) / nb, pb = (100 * (i + 1)) / nb;
       const va = quantile(st.vals, pa / 100), vb = quantile(st.vals, pb / 100), vm = quantile(st.vals, (pa + pb) / 200);
@@ -214,7 +214,7 @@ export function createFilterPanel({ ui }) {
     const bins = new Array(nb).fill(0);
     for (const v of st.vals) bins[Math.min(nb - 1, Math.max(0, Math.floor(((v - st.b0) / (st.b1 - st.b0)) * nb)))]++;
     const maxC = Math.max(1, ...bins), bw = (w - 2 * pad) / nb;
-    let svg = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Distribution of ${esc(st.info.label)}">`;
+    let svg = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(t('Distribution of {name}', { name: st.info.label }))}">`;
     bins.forEach((c, i) => {
       if (!c) return;
       const a = st.b0 + ((st.b1 - st.b0) * i) / nb, b = st.b0 + ((st.b1 - st.b0) * (i + 1)) / nb;
@@ -235,7 +235,7 @@ export function createFilterPanel({ ui }) {
     card.classList.toggle('active', r.lo != null || r.hi != null);
     if (!st.vals.length) {
       body.hidden = true; empty.hidden = false;
-      empty.textContent = `No ${noun} values loaded for this feature${target.emptyNote ? target.emptyNote() : ''}.`;
+      empty.textContent = t('No {items} values loaded for this feature{extra}.', { items: noun, extra: target.emptyNote ? target.emptyNote() : '' });
       return;
     }
     body.hidden = false; empty.hidden = true;
@@ -252,19 +252,20 @@ export function createFilterPanel({ ui }) {
     const loT = card.querySelector('input[data-k=loText]'), hiT = card.querySelector('input[data-k=hiText]');
     if (document.activeElement !== loT) loT.value = (pct ? r.plo : r.lo) ?? '';
     if (document.activeElement !== hiT) hiT.value = (pct ? r.phi : r.hi) ?? '';
-    loT.placeholder = pct ? 'from 0 %' : `min (${fmtShort(st.vals[0], st.info)})`;
-    hiT.placeholder = pct ? 'to 100 %' : `max (${fmtShort(st.vals[st.vals.length - 1], st.info)})`;
-    loT.setAttribute('aria-label', pct ? 'Minimum percentile' : 'Minimum value');
-    hiT.setAttribute('aria-label', pct ? 'Maximum percentile' : 'Maximum value');
+    loT.placeholder = pct ? t('from 0 %') : `${t('min')} (${fmtShort(st.vals[0], st.info)})`;
+    hiT.placeholder = pct ? t('to 100 %') : `${t('max')} (${fmtShort(st.vals[st.vals.length - 1], st.info)})`;
+    loT.setAttribute('aria-label', pct ? t('Minimum percentile') : t('Minimum value'));
+    hiT.setAttribute('aria-label', pct ? t('Maximum percentile') : t('Maximum value'));
     card.querySelectorAll('.rc-pct').forEach((x) => { x.hidden = !pct; });
     let inR = 0;
     for (const v of st.vals) if ((r.lo == null || v >= r.lo) && (r.hi == null || v <= r.hi)) inR++;
     const u = st.info.unit || '';
     const thresholds = pct && (r.lo != null || r.hi != null)
-      ? `${r.plo == null ? 'p0' : pctTxt(r.plo)}–${r.phi == null ? 'p100' : pctTxt(r.phi)} = ${r.lo == null ? 'min' : fmtShort(r.lo, st.info)} – ${r.hi == null ? 'max' : fmtShort(r.hi, st.info)}${u} · ` : '';
+      ? `${r.plo == null ? 'p0' : pctTxt(r.plo)}–${r.phi == null ? 'p100' : pctTxt(r.phi)} = ${r.lo == null ? t('min') : fmtShort(r.lo, st.info)} – ${r.hi == null ? t('max') : fmtShort(r.hi, st.info)}${u} · ` : '';
     card.querySelector('.rc-n').textContent = r.lo == null && r.hi == null
-      ? `Full range · ${NUM_FMT.format(st.vals.length)} of ${NUM_FMT.format(st.n)} loaded ${noun} have a value${pct ? ' (percentiles of these)' : ''}`
-      : `${thresholds}${NUM_FMT.format(inR)} of ${NUM_FMT.format(st.n)} loaded ${noun} in range (this condition alone)`;
+      ? t(pct ? 'Full range · {n} of {total} loaded {items} have a value (percentiles of these)' : 'Full range · {n} of {total} loaded {items} have a value',
+        { n: NUM_FMT.format(st.vals.length), total: NUM_FMT.format(st.n), items: noun })
+      : thresholds + t('{n} of {total} loaded {items} in range (this condition alone)', { n: NUM_FMT.format(inR), total: NUM_FMT.format(st.n), items: noun });
   }
   function renderRows() {
     const { target, st } = T();
@@ -275,31 +276,31 @@ export function createFilterPanel({ ui }) {
         <button type="button" data-join="OR" aria-pressed="${r.join === 'OR'}">OR</button></div>` : ''}
       <div class="rc" data-uid="${r.uid}">
         <div class="rc-head">
-          <select data-k="field" aria-label="Feature">${target.fieldOptionsHtml(r.field)}</select>
-          <span class="rc-unit" role="group" aria-label="Range in">
-            <button type="button" data-unit="pct" aria-pressed="${r.unit === 'pct'}" title="Range in percentiles of the loaded values">%</button>
-            <button type="button" data-unit="value" aria-pressed="${r.unit === 'value'}" title="Range in actual values">123</button>
+          <select data-k="field" aria-label="${t('Feature')}">${target.fieldOptionsHtml(r.field)}</select>
+          <span class="rc-unit" role="group" aria-label="${t('Range in')}">
+            <button type="button" data-unit="pct" aria-pressed="${r.unit === 'pct'}" title="${t('Range in percentiles of the loaded values')}">%</button>
+            <button type="button" data-unit="value" aria-pressed="${r.unit === 'value'}" title="${t('Range in actual values')}">123</button>
           </span>
-          <button class="x" type="button" data-k="remove" aria-label="Remove condition">✕</button>
+          <button class="x" type="button" data-k="remove" aria-label="${t('Remove condition')}">✕</button>
         </div>
         <p class="rc-empty note" hidden></p>
         <div class="rc-body">
           <div class="rc-hist"></div>
           <div class="rc-dual"><div class="track"></div><div class="fill"></div>
-            <input type="range" data-k="lo" min="0" max="${SLIDER_STEPS}" step="1" value="0" aria-label="Minimum">
-            <input type="range" data-k="hi" min="0" max="${SLIDER_STEPS}" step="1" value="${SLIDER_STEPS}" aria-label="Maximum">
+            <input type="range" data-k="lo" min="0" max="${SLIDER_STEPS}" step="1" value="0" aria-label="${t('Minimum')}">
+            <input type="range" data-k="hi" min="0" max="${SLIDER_STEPS}" step="1" value="${SLIDER_STEPS}" aria-label="${t('Maximum')}">
           </div>
           <div class="rc-vals">
-            <input data-k="loText" inputmode="decimal" aria-label="Minimum value"><span class="rc-pct" hidden>%</span><span>–</span>
-            <input data-k="hiText" inputmode="decimal" aria-label="Maximum value"><span class="rc-pct" hidden>%</span>
-            <button type="button" class="rc-reset" data-k="reset" title="Back to the full range">reset</button>
+            <input data-k="loText" inputmode="decimal" aria-label="${t('Minimum value')}"><span class="rc-pct" hidden>%</span><span>–</span>
+            <input data-k="hiText" inputmode="decimal" aria-label="${t('Maximum value')}"><span class="rc-pct" hidden>%</span>
+            <button type="button" class="rc-reset" data-k="reset" title="${t('Back to the full range')}">${t('reset')}</button>
           </div>
           <div class="rc-n note"></div>
         </div>
       </div>`).join('') + `<div class="rc-add-row">
-        <button type="button" class="rc-add" data-add="AND"><b>+</b> AND feature range</button>
-        <button type="button" class="rc-add" data-add="OR"><b>+</b> OR feature range</button></div>`
-      : '<button type="button" class="rc-add rc-add-first" data-add="AND"><b>+</b> Add a feature range</button>';
+        <button type="button" class="rc-add" data-add="AND"><b>+</b> ${t('AND feature range')}</button>
+        <button type="button" class="rc-add" data-add="OR"><b>+</b> ${t('OR feature range')}</button></div>`
+      : `<button type="button" class="rc-add rc-add-first" data-add="AND"><b>+</b> ${t('Add a feature range')}</button>`;
     let moved = false;
     for (const r of rules) { moved = computeRuleStats(r) || moved; updateCard(r); }
     if (moved) changed();
@@ -314,20 +315,20 @@ export function createFilterPanel({ ui }) {
     let moved = false;
     if (st.kind === 'builder') for (const r of st.rules) { moved = computeRuleStats(r) || moved; updateCard(r, document.activeElement?.closest?.('.rc-dual') != null); }
     if (moved) changed();   // percentile thresholds shifted with the loaded data
-    if (api.isOn(current) && report) el.count.textContent = `${NUM_FMT.format(report.matched)} of ${NUM_FMT.format(report.total)} ${target.itemLabel()} match`;
-    else if (st.kind === 'expr' && st.expr.trim() && !st.compiled) el.count.textContent = 'Expression invalid · filter off';
+    if (api.isOn(current) && report) el.count.textContent = t('{n} of {total} {items} match', { n: NUM_FMT.format(report.matched), total: NUM_FMT.format(report.total), items: target.itemLabel() });
+    else if (st.kind === 'expr' && st.expr.trim() && !st.compiled) el.count.textContent = t('Expression invalid · filter off');
     else el.count.textContent = '';
     const hasOr = st.kind === 'builder' && activeRules(st.rules).some((r, i) => i > 0 && r.join === 'OR');
     // explanations live behind the (i) next to "Filter"
-    ui.setInfo(el.info, [HOW_TO, api.isOn(current) && target.note ? target.note() : '',
-      hasOr ? 'AND is evaluated before OR: A AND B OR C = (A AND B) OR C (use the Expression tab for brackets).' : ''].filter(Boolean).join('\n\n'));
+    ui.setInfo(el.info, [HOW_TO(), api.isOn(current) && target.note ? target.note() : '',
+      hasOr ? t('AND is evaluated before OR: A AND B OR C = (A AND B) OR C (use the Expression tab for brackets).') : ''].filter(Boolean).join('\n\n'));
   }
 
   // ---------------------------------------------------------------- expression editor
   // suggestions while typing: shared with the feature formula editor (core/autocomplete.js)
   attachAutocomplete(el.fx, {
     items: () => [...T().target.completions(),
-      { k: 'AND', d: 'both conditions' }, { k: 'OR', d: 'either condition' }, { k: 'NOT', d: 'negate the next condition' }],
+      { k: 'AND', d: t('both conditions') }, { k: 'OR', d: t('either condition') }, { k: 'NOT', d: t('negate the next condition') }],
     onAccept: () => applyExpr(),
   });
 
@@ -337,18 +338,18 @@ export function createFilterPanel({ ui }) {
     st.expr = src;
     el.fx.classList.remove('bad', 'good');
     el.msg.className = 'fx-msg';
-    if (!src.trim()) { st.compiled = null; el.msg.textContent = 'Empty: everything is shown.'; changed(); renderStatus(); return; }
+    if (!src.trim()) { st.compiled = null; el.msg.textContent = t('Empty: everything is shown.'); changed(); renderStatus(); return; }
     try {
       const known = target.knownNames();
       st.compiled = fxParse(src, known);
       el.fx.classList.add('good'); el.msg.classList.add('good');
-      el.msg.textContent = known ? '✓ Valid' : '✓ Valid (field names are checked once data has loaded)';
+      el.msg.textContent = known ? t('✓ Valid') : t('✓ Valid (field names are checked once data has loaded)');
     } catch (e) {
       st.compiled = null;
       el.fx.classList.add('bad'); el.msg.classList.add('bad');
       const pos = e.pos ?? 0;
       const snippet = src.slice(Math.max(0, pos - 18), pos + 18).replace(/\n/g, ' ');
-      el.msg.textContent = `${e.message || String(e)} (at character ${pos + 1}: …${snippet}…)`;
+      el.msg.textContent = `${e.message || String(e)} (${t('at character {n}', { n: pos + 1 })}: …${snippet}…)`;
     }
     changed();
     renderStatus();
@@ -367,12 +368,12 @@ export function createFilterPanel({ ui }) {
     current = key;
     el.target.value = key;
     const { st, target } = T();
-    el.fx.placeholder = target.exprPlaceholder || 'e.g. field_a > 300 AND (field_b > 20 OR field_c >= 25)';
+    el.fx.placeholder = target.exprPlaceholder || `${t('e.g.')} field_a > 300 AND (field_b > 20 OR field_c >= 25)`;
         el.fx.value = st.expr;
     el.mode.value = st.mode;
     const ex = target.examples?.() || [];
     q('#flt-ex-row').hidden = !ex.length;
-    q('#flt-examples').innerHTML = `<option value="">Try an example…</option>${ex.map((e, i) => `<option value="${i}">${esc(e.label)}</option>`).join('')}`;
+    q('#flt-examples').innerHTML = `<option value="">${t('Try an example…')}</option>${ex.map((e, i) => `<option value="${i}">${esc(t(e.label))}</option>`).join('')}`;
     ui.setInfo(el.exInfo, '');
     root.querySelectorAll('.flt-tabs button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.kind === st.kind)));
     q('#flt-builder').hidden = st.kind !== 'builder';
@@ -386,7 +387,7 @@ export function createFilterPanel({ ui }) {
     if (!ex) return;
     el.fx.value = ex.expr;
     setKind('expr');
-    ui.setInfo(el.exInfo, `${ex.label}: ${ex.why ? `${ex.why} ` : ''}Thresholds are examples: edit the expression to fit your question.`);
+    ui.setInfo(el.exInfo, `${t(ex.label)}: ${ex.why ? `${t(ex.why)} ` : ''}${t('Thresholds are examples: edit the expression to fit your question.')}`);
     e.target.value = '';
   });
   root.querySelectorAll('.flt-tabs button').forEach((b) => b.addEventListener('click', () => setKind(b.dataset.kind)));

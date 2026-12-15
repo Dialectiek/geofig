@@ -1,6 +1,7 @@
 // Colour spectrums and classification, shared by every layer (areas, buildings, future sources).
 import { quantile } from './util.js';
 import { CONFIG } from './config.js';
+import { t } from './i18n.js';
 
 export function hslToHex(h, s, l) {
   s /= 100; l /= 100;
@@ -25,7 +26,7 @@ export const PALETTES = {
   whiteblack: ['#f7f7f7', '#d9d9d9', '#b8b8b8', '#969696', '#737373', '#4d4d4d', '#1f1f1f'],
 };
 export const PALETTE_LABELS = {
-  fig: 'Fig', cb: 'Colour-blind friendly', magma: 'Magma', cyan: 'TU Delft cyan', viridis: 'Viridis', inferno: 'Inferno', plasma: 'Plasma', whiteblack: 'White -black',
+  fig: 'Fig', cb: t('Colour-blind friendly'), magma: 'Magma', cyan: t('TU Delft cyan'), viridis: 'Viridis', inferno: 'Inferno', plasma: 'Plasma', whiteblack: t('White -black'),
 };
 // Fixed-order categorical colours (identity), never cycled; the 8th slot is "Other".
 export const CAT_COLORS = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#9aa0a6'];

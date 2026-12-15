@@ -1,3 +1,4 @@
+import { t as tx } from '../i18n.js';   // `t` is used for tokens here
 // Filter engine (no DOM): range rules joined by AND / OR, and a small expression language with brackets and regex.
 // Works on any "filter target" (see panel.js); the target supplies field values.
 //
@@ -48,7 +49,7 @@ export function fxTokenize(src) {
         if (src[i] === '\\' && i + 1 < src.length) { v += src[i] + src[i + 1]; i += 2; continue; }   // keep regex escapes like \d
         v += src[i++];
       }
-      if (src[i] !== c) throw { message: `Unclosed ${c === '/' ? 'regex' : 'text'} starting here`, pos: start };
+      if (src[i] !== c) throw { message: c === '/' ? tx('Unclosed regex starting here') : tx('Unclosed text starting here'), pos: start };
       i++; toks.push({ t: 'str', v, pos: start }); continue;
     }
     const num = /^(\d+(?:[.,]\d+)?|[.,]\d+)/.exec(src.slice(i));
@@ -67,7 +68,7 @@ export function fxTokenize(src) {
     if (c === '!') { toks.push({ t: 'kw', v: 'NOT', pos: start }); i++; continue; }
     if (c === '(' || c === ')') { toks.push({ t: c, pos: start }); i++; continue; }
     if (c === '-') { toks.push({ t: '-', pos: start }); i++; continue; }
-    throw { message: `Unexpected character “${c}”`, pos: start };
+    throw { message: tx('Unexpected character “{c}”', { c }), pos: start };
   }
   return toks;
 }
@@ -80,15 +81,15 @@ export function fxParse(src, known) {   // known: Set of field names, or null = 
   const fail = (msg, tok) => { throw { message: msg, pos: tok ? tok.pos : endPos }; };
   function operand() {
     const t = toks[k];
-    if (!t) fail('Expected a field, number or text');
+    if (!t) fail(tx('Expected a field, number or text'));
     if (t.t === '-' && toks[k + 1]?.t === 'num') { k += 2; return { type: 'num', v: -toks[k - 1].v }; }
     if (t.t === 'num') { k++; return { type: 'num', v: t.v }; }
     if (t.t === 'str') { k++; return { type: 'str', v: t.v, pos: t.pos }; }
     if (t.t === 'id') {
-      if (known && !known.has(t.v)) fail(`Unknown field “${t.v}”`, t);
+      if (known && !known.has(t.v)) fail(tx('Unknown field “{name}”', { name: t.v }), t);
       k++; return { type: 'field', name: t.v };
     }
-    fail(`Expected a field, number or text, got “${t.v ?? t.t}”`, t);
+    fail(tx('Expected a field, number or text, got “{got}”', { got: t.v ?? t.t }), t);
   }
   function comparison() {
     const t = peek();
@@ -96,18 +97,18 @@ export function fxParse(src, known) {   // known: Set of field names, or null = 
     if (t && t.t === '(') {
       k++;
       const e = orExpr();
-      if (peek()?.t !== ')') fail('Missing “)”', peek());
+      if (peek()?.t !== ')') fail(tx('Missing “)”'), peek());
       k++; return e;
     }
     const l = operand();
     const opTok = peek();
-    if (!opTok || opTok.t !== 'op') fail('Expected a comparison operator (> >= < <= = != ~ !~)', opTok);
+    if (!opTok || opTok.t !== 'op') fail(tx('Expected a comparison operator (> >= < <= = != ~ !~)'), opTok);
     k++;
     const r = operand();
     const node = { type: 'cmp', op: opTok.v, l, r };
     if (node.op === '~' || node.op === '!~') {
-      if (r.type !== 'str') fail('A regex needs text on the right, e.g. postcode6 ~ "^18"', opTok);
-      try { node.re = new RegExp(r.v, 'i'); } catch (e) { fail(`Invalid regex: ${e.message}`, r); }
+      if (r.type !== 'str') fail(tx('A regex needs text on the right, e.g. postcode6 ~ "^18"'), opTok);
+      try { node.re = new RegExp(r.v, 'i'); } catch (e) { fail(tx('Invalid regex: {error}', { error: e.message }), r); }
     }
     return node;
   }
@@ -122,7 +123,7 @@ export function fxParse(src, known) {   // known: Set of field names, or null = 
     return a;
   }
   const ast = orExpr();
-  if (k < toks.length) fail(`Unexpected “${toks[k].v ?? toks[k].t}” (missing AND / OR?)`, toks[k]);
+  if (k < toks.length) fail(tx('Unexpected “{got}” (missing AND / OR?)', { got: toks[k].v ?? toks[k].t }), toks[k]);
   return ast;
 }
 export function fxEval(n, item, valueOf) {   // valueOf(item, fieldName) -> number | string | undefined

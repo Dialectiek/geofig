@@ -23,13 +23,14 @@ import { CONFIG } from '../core/config.js';
 import { fmtShort, esc, debounce } from '../core/util.js';
 import { buildScale, scaleLegendHtml, scaleLegendRows, CAT_COLORS, PALETTES } from '../core/palettes.js';
 import { attachPicker } from '../core/picker.js';
+import { t, locale } from '../core/i18n.js';
 
 const BLD_SPECTRUM = PALETTES.whiteblack;   // buildings have their own spectrum, independent of the area map
 const BLD_NODATA = '#c9d9e6';               // no value (or attributes not loaded yet): pale blue, apart from the gray ramp
 const BLD_PLAIN = '#f1eee8';
 const BLD_SELECTED = '#ffd400';
 const NOW_YEAR = new Date().getFullYear();
-const PLAIN = { key: 'none', label: 'Plain (no colouring)', type: 'none' };
+const PLAIN = { key: 'none', label: t('Plain (no colouring)'), type: 'none' };
 
 export function createBuildingLayer({ Cesium, bus, store, ui, sources, view, exporter, figure, share }) {
   const B = { enabled: true, color: 'bouwjaar', yearCut: null, yearFromCbs: false, scale: null, cats: null, selected: null };
@@ -86,7 +87,7 @@ export function createBuildingLayer({ Cesium, bus, store, ui, sources, view, exp
         const counts = new Map();
         geometry.forEachFeature((f) => { const v = valueOf(def, f); if (v !== undefined) counts.set(String(v), (counts.get(String(v)) || 0) + 1); });
         const top = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 7).map(([k]) => k);
-        B.cats = [...top.map((k, i) => ({ k, label: k, css: CAT_COLORS[i] })), { k: '__other', label: 'Other', css: CAT_COLORS[7] }];
+        B.cats = [...top.map((k, i) => ({ k, label: k, css: CAT_COLORS[i] })), { k: '__other', label: t('Other'), css: CAT_COLORS[7] }];
       }
     }
     const selId = B.selected?.id;
@@ -117,32 +118,32 @@ export function createBuildingLayer({ Cesium, bus, store, ui, sources, view, exp
   function renderLegend() {
     if (!visible()) { legendEl.innerHTML = ''; return; }
     const def = featureDef();
-    let html = `<div class="legend-title">Buildings · ${esc(def.label)}</div>${def.type !== 'none' ? `<div class="legend-raw">${esc(rawName(def))}</div>` : ''}`;
+    let html = `<div class="legend-title">${t('Buildings')} · ${esc(def.label)}</div>${def.type !== 'none' ? `<div class="legend-raw">${esc(rawName(def))}</div>` : ''}`;
     if (def.type === 'num' && (B.scale?.type === 'classes' || B.scale?.type === 'continuous')) html += scaleLegendHtml(B.scale, (v) => fmtVal(def, v), def.unit || '', BLD_SPECTRUM);
     else if (def.type === 'cat' && B.cats) for (const c of B.cats) html += `<div class="legend-row"><span class="sw" style="background:${c.css}"></span>${esc(c.label)}</div>`;
-    else if (def.type === 'num') html += '<p class="note" style="margin:0">No values loaded yet.</p>';
-    if (def.type !== 'none') html += `<div class="legend-row"><span class="sw" style="background:${BLD_NODATA}"></span>No value / not loaded yet</div>`;
-    html += `<div class="legend-row"><span class="sw" style="background:${BLD_SELECTED}"></span>Selected building</div>`;
+    else if (def.type === 'num') html += `<p class="note" style="margin:0">${t('No values loaded yet.')}</p>`;
+    if (def.type !== 'none') html += `<div class="legend-row"><span class="sw" style="background:${BLD_NODATA}"></span>${t('No value / not loaded yet')}</div>`;
+    html += `<div class="legend-row"><span class="sw" style="background:${BLD_SELECTED}"></span>${t('Selected building')}</div>`;
     legendEl.innerHTML = html;
   }
   // Why no buildings are drawn stays in view (short); details about the colouring go behind the (i).
   function renderNote() {
     if (!el.note) return;
-    let t = '', tip = '';
+    let msg = '', tip = '';
     const st = geometry?.status();
-    if (!geometry) t = 'No building geometry source registered.';
-    else if (!geomOn()) t = `${sources.get(geometry.sourceKey)?.title || geometry.sourceKey} source is switched off: no buildings.`;
-    else if (!B.enabled) t = '';
-    else if (st) t = st;
-    else if (!visible()) t = `Zoom in to PC6 level to see buildings (camera below ~${CONFIG.DETAIL_ZOOM_HEIGHT / 1000} km).`;
+    if (!geometry) msg = t('No building geometry source registered.');
+    else if (!geomOn()) msg = t('{source} source is switched off: no buildings.', { source: sources.get(geometry.sourceKey)?.title || geometry.sourceKey });
+    else if (!B.enabled) msg = '';
+    else if (st) msg = st;
+    else if (!visible()) msg = t('Zoom in to PC6 level to see buildings (camera below ~{km} km).', { km: CONFIG.DETAIL_ZOOM_HEIGHT / 1000 });
     else {
       const c = ctx();
       const own = c.def.provider?.note?.(c);
       tip = own || providers.map((p) => p !== c.def.provider && p.note?.(c)).find(Boolean) || '';
     }
-    if (yearCut() !== null) tip += `${tip ? '\n\n' : ''}Year filter: BAG only holds current buildings, so demolished ones are missing for earlier years.`;
-    el.note.textContent = t;
-    el.note.hidden = !t;
+    if (yearCut() !== null) tip += `${tip ? '\n\n' : ''}${t('Year filter: BAG only holds current buildings, so demolished ones are missing for earlier years.')}`;
+    el.note.textContent = msg;
+    el.note.hidden = !msg;
     ui.setInfo(el.colorInfo, tip);
   }
   function renderDetail() {
@@ -151,7 +152,7 @@ export function createBuildingLayer({ Cesium, bus, store, ui, sources, view, exp
     ui.details.update('buildings', { html: detailHtml(s) });
   }
   function detailHtml(s) {
-    let html = `<p style="margin:0 0 6px"><b>BAG pand ${s.id || '(no id)'}</b></p>`;
+    let html = `<p style="margin:0 0 6px"><b>BAG pand ${s.id || t('(no id)')}</b></p>`;
     for (const p of providers) {
       const part = p.detailHtml?.(s.id, s.feature, s.props);
       if (part) html += part;
@@ -163,7 +164,7 @@ export function createBuildingLayer({ Cesium, bus, store, ui, sources, view, exp
     try { props = geometry.propsOf(f); } catch (e) { /* no metadata */ }
     B.selected = { id: geometry.idOf(f), feature: f, props };
     ui.details.show({
-      owner: 'buildings', title: 'Selected building', badge: B.selected.id ? `…${B.selected.id.slice(-6)}` : '',
+      owner: 'buildings', title: t('Selected building'), badge: B.selected.id ? `…${B.selected.id.slice(-6)}` : '',
       html: detailHtml(B.selected), onClose: () => { B.selected = null; recolorSoon(); },
     });
     recolorSoon();
@@ -177,13 +178,13 @@ export function createBuildingLayer({ Cesium, bus, store, ui, sources, view, exp
       return {
         tooltip() {
           const def = featureDef(), id = geometry.idOf(picked);
-          if (def.type === 'none') return `<b>Building ${id || ''}</b>`;
+          if (def.type === 'none') return `<b>${t('Building {id}', { id: id || '' })}</b>`;
           const v = valueOf(def, picked);
           const rec = def.provider.record?.(id);
-          const vTxt = v === undefined ? (def.provider.record && !rec ? `${def.provider.group} not loaded yet` : 'no value')
+          const vTxt = v === undefined ? (def.provider.record && !rec ? t('{source} not loaded yet', { source: def.provider.group }) : t('no value'))
             : def.type === 'cat' ? ((def.cats || []).find(([k]) => k === String(v))?.[1] || String(v))
-            : def.isYear ? String(v) : new Intl.NumberFormat('en-GB', { maximumFractionDigits: 1 }).format(v);
-          return `<b>Building ${id || ''}</b><br>${esc(def.label)}<br><b>${esc(vTxt)}</b>`;
+            : def.isYear ? String(v) : new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(v);
+          return `<b>${t('Building {id}', { id: id || '' })}</b><br>${esc(def.label)}<br><b>${esc(vTxt)}</b>`;
         },
         click: () => select(picked),
       };
@@ -204,14 +205,14 @@ export function createBuildingLayer({ Cesium, bus, store, ui, sources, view, exp
     });
     el.color.innerHTML = html || opt(PLAIN);
   }
-  const showYear = () => { if (el.yearVal) el.yearVal.textContent = B.yearFromCbs ? `${store.get('year')} (CBS year)` : B.yearCut === null ? 'all years' : String(B.yearCut); };
+  const showYear = () => { if (el.yearVal) el.yearVal.textContent = B.yearFromCbs ? t('{year} (CBS year)', { year: store.get('year') }) : B.yearCut === null ? t('all years') : String(B.yearCut); };
   function mountControls(container) {
     container.insertAdjacentHTML('beforeend', `
-      <label class="check"><input id="bld-show" type="checkbox" checked> Show buildings (PC6 zoom only)</label>
-      <label class="lbl" for="bld-year" style="margin-top:8px">Built up to <b id="bld-year-val">all years</b></label>
+      <label class="check"><input id="bld-show" type="checkbox" checked> ${t('Show buildings (PC6 zoom only)')}</label>
+      <label class="lbl" for="bld-year" style="margin-top:8px">${t('Built up to')} <b id="bld-year-val">${t('all years')}</b></label>
       <input id="bld-year" type="range" min="1800" max="${NOW_YEAR}" step="1" value="${NOW_YEAR}">
-      <label class="check"><input id="bld-year-cbs" type="checkbox"> Same as CBS data year</label>
-      <div class="lbl lbl-row" style="margin-top:8px"><label for="bld-color">Colour buildings by</label>${ui.info('', 'About the building colours')}</div>
+      <label class="check"><input id="bld-year-cbs" type="checkbox"> ${t('Same as CBS data year')}</label>
+      <div class="lbl lbl-row" style="margin-top:8px"><label for="bld-color">${t('Colour buildings by')}</label>${ui.info('', t('About the building colours'))}</div>
       <select id="bld-color"></select>
       <p class="note" id="bld-note" hidden></p>`);
     const q = (id) => container.querySelector(`#${id}`);
@@ -227,7 +228,7 @@ export function createBuildingLayer({ Cesium, bus, store, ui, sources, view, exp
     buildColorSelect();
     // the colour menu shows each attribute's raw name with its description underneath, and can be searched
     attachPicker(el.color, {
-      label: 'Colour buildings by',
+      label: t('Colour buildings by'),
       describe: (o) => {
         const d = featureDef(o.value);
         if (d === PLAIN) return { k: 'none', d: PLAIN.label };
@@ -260,8 +261,8 @@ export function createBuildingLayer({ Cesium, bus, store, ui, sources, view, exp
       let rows = [], gradient;
       if (def.type === 'num') ({ rows, gradient } = scaleLegendRows(B.scale, (v) => fmtVal(def, v), def.unit || '', BLD_SPECTRUM));
       else if (def.type === 'cat' && B.cats) rows = B.cats.map((c) => ({ color: c.css, label: c.label }));
-      if (def.type !== 'none') rows.push({ color: BLD_NODATA, label: 'No value / not loaded' });
-      return { title: `Buildings: ${def.label}`, rows, gradient };
+      if (def.type !== 'none') rows.push({ color: BLD_NODATA, label: t('No value / not loaded') });
+      return { title: t('Buildings: {name}', { name: def.label }), rows, gradient };
     },
   });
 
@@ -274,17 +275,18 @@ export function createBuildingLayer({ Cesium, bus, store, ui, sources, view, exp
     available() {
       if (visible()) return { ok: true };
       const st = geometry?.status();
-      if (!geometry || !geomOn()) return { ok: false, reason: 'Needs the 3DBAG source switched on.' };
-      if (!B.enabled) return { ok: false, reason: 'Buildings are switched off (BAG header → Show buildings).' };
-      return { ok: false, reason: st || `Zoom in to PC6 level (camera below ~${CONFIG.DETAIL_ZOOM_HEIGHT / 1000} km) to export buildings.` };
+      if (!geometry || !geomOn()) return { ok: false, reason: t('Needs the 3DBAG source switched on.') };
+      if (!B.enabled) return { ok: false, reason: t('Buildings are switched off (BAG header → Show buildings).') };
+      return { ok: false, reason: st || t('Zoom in to PC6 level (camera below ~{km} km) to export buildings.', { km: CONFIG.DETAIL_ZOOM_HEIGHT / 1000 }) };
     },
-    scopes: () => [{ key: 'view', label: 'Buildings in the loaded 3D tiles (about what is on screen).' }],
-    note: () => `One row per BAG building (pand id) with BAG and 3DBAG attributes, no geometry. BAG attributes are fetched for up to ~2 km around the view centre; buildings further out keep only their 3DBAG attributes. The CBS filter does not apply to buildings${yearCut() !== null ? `; the “built up to ${yearCut()}” setting does` : ''}.`,
+    scopes: () => [{ key: 'view', label: t('Buildings in the loaded 3D tiles (about what is on screen).') }],
+    note: () => `${t('One row per BAG building (pand id) with BAG and 3DBAG attributes, no geometry. BAG attributes are fetched for up to ~2 km around the view centre; buildings further out keep only their 3DBAG attributes.')} ${
+      yearCut() !== null ? t('The CBS filter does not apply to buildings; the “built up to {year}” setting does.', { year: yearCut() }) : t('The CBS filter does not apply to buildings.')}`,
     columns: () => ['bag_pand_id', ...new Set(providers.flatMap((p) => p.exportColumns?.() || []))],
     fileName: () => `geofig_buildings_view${yearCut() !== null ? `_upto${yearCut()}` : ''}`,
     meta: () => ({ source: 'BAG (Kadaster, via PDOK) and 3DBAG (3dbag.nl)', built_up_to: yearCut(), scope: 'loaded 3D tiles' }),
     async collect(o, emit, progress, signal) {
-      progress('loading BAG attributes for the view…');
+      progress(t('loading BAG attributes for the view…'));
       await Promise.all(providers.map((p) => p.prepare?.(signal)));
       if (signal.aborted) return;
       const seen = new Set();
@@ -297,7 +299,7 @@ export function createBuildingLayer({ Cesium, bus, store, ui, sources, view, exp
         for (const p of providers) Object.assign(properties, p.exportProps?.(id, f));
         emit({ properties, geometry: null });
       });
-      progress(`${seen.size} buildings`);
+      progress(t('{n} buildings', { n: seen.size }));
     },
   });
 

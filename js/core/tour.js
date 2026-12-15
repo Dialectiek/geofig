@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 // Guided tour: highlights one part of the interface at a time and explains it in a small card next to it.
 // Starts only when the user clicks "Help" (top right of the left panel). ← / → or the buttons move, Esc ends it.
 // On a first visit a small hint next to Help says "New here? Take a 2-minute tour"; it goes away for good once it
@@ -8,7 +9,7 @@ const HINT_SEEN = 'geofig.tourHint.v1';
 // Steps are added by core (here) and by sources (e.g. CBS adds its settings and Features):
 //   tour.addStep({ order, target?, title, text, before?() })
 //     target: CSS selector of the part to highlight (none = a card in the middle of the screen)
-//     text:   HTML (short: 1–3 sentences)
+//     text:   HTML (short: 1–3 sentences); title and text are written in English and translated when shown (t())
 //     before(): prepares the interface (open a panel, a tab); may return a function that undoes it
 // While the tour runs, the rest of the page cannot be clicked; afterwards the right panel is as it was.
 
@@ -30,7 +31,7 @@ export function createTour({ ui }) {
   // "Help" button, top right of the left panel (next to the logo)
   const head = document.querySelector('.panel-head');
   head?.insertAdjacentHTML('afterbegin', `
-    <button type="button" class="help-btn" id="tour-start" title="Take a short tour of Geofig"><span class="help-q" aria-hidden="true">?</span>Help</button>`);
+    <button type="button" class="help-btn" id="tour-start" title="${t('Take a short tour of Geofig')}"><span class="help-q" aria-hidden="true">?</span>${t('Help')}</button>`);
   document.getElementById('tour-start')?.addEventListener('click', () => start());
 
   // first-visit hint under the Help button
@@ -47,8 +48,8 @@ export function createTour({ ui }) {
   if (!seen && head) {
     head.insertAdjacentHTML('beforeend', `
       <div class="tour-hint" role="note">
-        <button type="button" class="tour-hint-go">New here? Take a 2-minute tour</button>
-        <button type="button" class="tour-hint-x" aria-label="Close this hint">✕</button>
+        <button type="button" class="tour-hint-go">${t('New here? Take a 2-minute tour')}</button>
+        <button type="button" class="tour-hint-x" aria-label="${t('Close this hint')}">✕</button>
       </div>`);
     hint = head.querySelector('.tour-hint');
     hint.querySelector('.tour-hint-go').addEventListener('click', () => start());
@@ -107,14 +108,14 @@ export function createTour({ ui }) {
     if (typeof r === 'function') undo = r;
     const last = i === steps.length - 1;
     card.innerHTML = `
-      <div class="tour-top"><span class="tour-count">Step ${i + 1} of ${steps.length}</span>
-        <button type="button" class="tour-x" data-t="end" aria-label="End the tour">✕</button></div>
-      <h3 id="tour-title">${s.title}</h3>
-      <div class="tour-text">${s.text}</div>
+      <div class="tour-top"><span class="tour-count">${t('Step {n} of {total}', { n: i + 1, total: steps.length })}</span>
+        <button type="button" class="tour-x" data-t="end" aria-label="${t('End the tour')}">✕</button></div>
+      <h3 id="tour-title">${t(s.title)}</h3>
+      <div class="tour-text">${t(s.text)}</div>
       <div class="tour-nav">
-        <button type="button" data-t="end" class="tour-skip">${last ? 'Close' : 'Skip tour'}</button>
-        <span>${i > 0 ? '<button type="button" data-t="back">Back</button>' : ''}
-        <button type="button" data-t="next" class="tour-next">${last ? 'Finish' : 'Next'}</button></span>
+        <button type="button" data-t="end" class="tour-skip">${last ? t('Close') : t('Skip tour')}</button>
+        <span>${i > 0 ? `<button type="button" data-t="back">${t('Back')}</button>` : ''}
+        <button type="button" data-t="next" class="tour-next">${last ? t('Finish') : t('Next')}</button></span>
       </div>`;
     // let the interface settle (panels opening) before measuring
     requestAnimationFrame(() => requestAnimationFrame(() => { place(); card.querySelector('.tour-next')?.focus(); }));

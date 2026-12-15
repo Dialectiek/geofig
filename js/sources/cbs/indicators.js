@@ -7,6 +7,9 @@
 // An indicator: { group, key, label, compute(props, feature) -> { s, v, label? }, levels?, unit, decimals, domain?, note,
 //   src }  src: where the value comes from, in CBS field names (the key itself for a plain CBS field; e.g.
 //   "a ÷ b" for a percentage). Shown under the name in the indicator picker and the Selected tab.
+import './lang.js';
+import { t } from '../../core/i18n.js';
+
 export const GAS_KWH_PER_M3 = 9.77;
 
 export function codeStatus(v) {
@@ -51,7 +54,7 @@ export function incomeBand(p) {
   if (!m) return { s: 'discontinued', label: v };
   return { s: 'ok', v: (Number(m[1]) + Number(m[2])) / 2, label: v };
 }
-incomeBand.src = 'mediaan_inkomen_huishouden (midpoint of the band)';
+incomeBand.src = t('mediaan_inkomen_huishouden (midpoint of the band)');
 
 // ------------------------------------------------------------------ indicators
 export const I = (group, key, label, opts = {}) => ({
@@ -67,41 +70,41 @@ export function describeIndicator(d) {
   return { k: d.key, d: parts.join(' · ') };
 }
 export const INDICATORS = [
-  I('Energy', 'gemiddeld_gasverbruik_woning', 'Gas use per dwelling (m³)', { unit: ' m³' }),
-  I('Energy', 'gas_kwh', 'Gas use per dwelling (kWh)', {
+  I('Energy', 'gemiddeld_gasverbruik_woning', t('Gas use per dwelling (m³)'), { unit: ' m³' }),
+  I('Energy', 'gas_kwh', t('Gas use per dwelling (kWh)'), {
     compute: (p) => { const r = raw('gemiddeld_gasverbruik_woning')(p); return r.s === 'ok' ? { s: 'ok', v: r.v * GAS_KWH_PER_M3 } : r; },
-    unit: ' kWh', note: `Converted at ${GAS_KWH_PER_M3} kWh/m³.`, src: `gemiddeld_gasverbruik_woning × ${GAS_KWH_PER_M3}`,
+    unit: ' kWh', note: t('Converted at {n} kWh/m³.', { n: GAS_KWH_PER_M3 }), src: `gemiddeld_gasverbruik_woning × ${GAS_KWH_PER_M3}`,
   }),
-  I('Energy', 'gemiddeld_elektriciteitsverbruik_woning', 'Electricity use per dwelling (kWh)', { unit: ' kWh' }),
-  I('Population', 'aantal_inwoners', 'Residents', { note: 'A count: PC4 totals are much larger than PC6 values, so each level has its own scale.' }),
-  I('Population', 'density', 'Residents per km²', {
+  I('Energy', 'gemiddeld_elektriciteitsverbruik_woning', t('Electricity use per dwelling (kWh)'), { unit: ' kWh' }),
+  I('Population', 'aantal_inwoners', t('Residents'), { note: t('A count: PC4 totals are much larger than PC6 values, so each level has its own scale.') }),
+  I('Population', 'density', t('Residents per km²'), {
     compute: (p, f) => { const r = raw('aantal_inwoners')(p); return r.s !== 'ok' ? r : f._areaKm2 > 0 ? { s: 'ok', v: r.v / f._areaKm2 } : { s: 'secret' }; },
-    note: 'Area computed from the polygon.', src: 'aantal_inwoners ÷ area of the postcode (km²)',
+    note: t('Area computed from the polygon.'), src: t('aantal_inwoners ÷ area of the postcode (km²)'),
   }),
-  I('Population', 'pct_65plus', 'Residents 65+ (%)', { compute: ratio('aantal_inwoners_65_jaar_en_ouder', 'aantal_inwoners'), unit: '%', decimals: 1 }),
-  I('Population', 'pct_0_15', 'Residents 0–15 (%)', { compute: ratio('aantal_inwoners_0_tot_15_jaar', 'aantal_inwoners'), unit: '%', decimals: 1 }),
-  I('Population', 'gemiddelde_huishoudensgrootte', 'Average household size', { decimals: 1 }),
-  I('Population', 'aantal_part_huishoudens', 'Private households'),
-  I('Population', 'pct_single', 'Single-person households (%)', { compute: ratio('aantal_eenpersoonshuishoudens', 'aantal_part_huishoudens'), unit: '%', decimals: 1 }),
-  I('Population', 'pct_singleparent', 'Single-parent households (% of households)', { compute: ratio('aantal_eenouderhuishoudens', 'aantal_part_huishoudens'), unit: '%', decimals: 1 }),
-  I('Housing', 'aantal_woningen', 'Dwellings'),
-  I('Housing', 'gemiddelde_woz_waarde_woning', 'Average WOZ value (× €1,000)'),
-  I('Housing', 'percentage_koopwoningen', 'Owner-occupied (%)', { unit: '%' }),
-  I('Housing', 'percentage_huurwoningen', 'Rented (%)', { unit: '%' }),
-  I('Housing', 'pct_corp', 'Housing-association rentals (%)', { compute: ratio('aantal_huurwoningen_in_bezit_woningcorporaties', 'aantal_woningen'), unit: '%', decimals: 1 }),
-  I('Housing', 'pct_pre1945', 'Dwellings built before 1945 (%)', { compute: ratio('aantal_woningen_bouwjaar_voor_1945', 'aantal_woningen'), unit: '%', decimals: 1 }),
-  I('Housing', 'pct_multi', 'Multi-family dwellings (%)', { compute: ratio('aantal_meergezins_woningen', 'aantal_woningen'), unit: '%', decimals: 1 }),
-  I('Housing', 'pct_vacant', 'Unoccupied dwellings (%)', { compute: ratio('aantal_niet_bewoonde_woningen', 'aantal_woningen'), unit: '%', decimals: 1 }),
-  I('Income & social', 'mediaan_inkomen_huishouden', 'Median household income band (percentile midpoint)', {
+  I('Population', 'pct_65plus', t('Residents 65+ (%)'), { compute: ratio('aantal_inwoners_65_jaar_en_ouder', 'aantal_inwoners'), unit: '%', decimals: 1 }),
+  I('Population', 'pct_0_15', t('Residents 0–15 (%)'), { compute: ratio('aantal_inwoners_0_tot_15_jaar', 'aantal_inwoners'), unit: '%', decimals: 1 }),
+  I('Population', 'gemiddelde_huishoudensgrootte', t('Average household size'), { decimals: 1 }),
+  I('Population', 'aantal_part_huishoudens', t('Private households')),
+  I('Population', 'pct_single', t('Single-person households (%)'), { compute: ratio('aantal_eenpersoonshuishoudens', 'aantal_part_huishoudens'), unit: '%', decimals: 1 }),
+  I('Population', 'pct_singleparent', t('Single-parent households (% of households)'), { compute: ratio('aantal_eenouderhuishoudens', 'aantal_part_huishoudens'), unit: '%', decimals: 1 }),
+  I('Housing', 'aantal_woningen', t('Dwellings')),
+  I('Housing', 'gemiddelde_woz_waarde_woning', t('Average WOZ value (× €1,000)')),
+  I('Housing', 'percentage_koopwoningen', t('Owner-occupied (%)'), { unit: '%' }),
+  I('Housing', 'percentage_huurwoningen', t('Rented (%)'), { unit: '%' }),
+  I('Housing', 'pct_corp', t('Housing-association rentals (%)'), { compute: ratio('aantal_huurwoningen_in_bezit_woningcorporaties', 'aantal_woningen'), unit: '%', decimals: 1 }),
+  I('Housing', 'pct_pre1945', t('Dwellings built before 1945 (%)'), { compute: ratio('aantal_woningen_bouwjaar_voor_1945', 'aantal_woningen'), unit: '%', decimals: 1 }),
+  I('Housing', 'pct_multi', t('Multi-family dwellings (%)'), { compute: ratio('aantal_meergezins_woningen', 'aantal_woningen'), unit: '%', decimals: 1 }),
+  I('Housing', 'pct_vacant', t('Unoccupied dwellings (%)'), { compute: ratio('aantal_niet_bewoonde_woningen', 'aantal_woningen'), unit: '%', decimals: 1 }),
+  I('Income & social', 'mediaan_inkomen_huishouden', t('Median household income band (percentile midpoint)'), {
     compute: incomeBand, domain: [0, 100],
-    note: 'CBS publishes this band at PC6 for 2015–2019 only; expect no values for 2023–2025.',
+    note: t('CBS publishes this band at PC6 for 2015–2019 only; expect no values for 2023–2025.'),
   }),
-  I('Income & social', 'gemiddeld_inkomen_huishouden', 'Average household income (× €1,000, PC4 only)', { levels: ['pc4'], decimals: 1 }),
-  I('Income & social', 'pct_benefits', 'Residents on benefits below AOW age (%)', { compute: ratio('aantal_personen_met_uitkering_onder_aowlft', 'aantal_inwoners'), unit: '%', decimals: 1 }),
-  I('Origin', 'percentage_geb_nederland_herkomst_nederland', 'Born in NL, Dutch origin (%)', { unit: '%' }),
-  I('Facilities', 'dichtstbijzijnde_huisartsenpraktijk_afstand_in_km', 'Distance to GP practice (km)', { unit: ' km', decimals: 1 }),
-  I('Facilities', 'dichtstbijzijnde_grote_supermarkt_afstand_in_km', 'Distance to large supermarket (km)', { unit: ' km', decimals: 1 }),
-  I('Facilities', 'dichtstbijzijnde_treinstation_afstand_in_km', 'Distance to train station (km)', { unit: ' km', decimals: 1 }),
+  I('Income & social', 'gemiddeld_inkomen_huishouden', t('Average household income (× €1,000, PC4 only)'), { levels: ['pc4'], decimals: 1 }),
+  I('Income & social', 'pct_benefits', t('Residents on benefits below AOW age (%)'), { compute: ratio('aantal_personen_met_uitkering_onder_aowlft', 'aantal_inwoners'), unit: '%', decimals: 1 }),
+  I('Origin', 'percentage_geb_nederland_herkomst_nederland', t('Born in NL, Dutch origin (%)'), { unit: '%' }),
+  I('Facilities', 'dichtstbijzijnde_huisartsenpraktijk_afstand_in_km', t('Distance to GP practice (km)'), { unit: ' km', decimals: 1 }),
+  I('Facilities', 'dichtstbijzijnde_grote_supermarkt_afstand_in_km', t('Distance to large supermarket (km)'), { unit: ' km', decimals: 1 }),
+  I('Facilities', 'dichtstbijzijnde_treinstation_afstand_in_km', t('Distance to train station (km)'), { unit: ' km', decimals: 1 }),
 ];
 export const RAW_GROUP = 'All raw fields';
 export const SKIP_RAW = new Set(['id', 'postcode6', 'postcode', 'jaarcode', 'startdatum', 'einddatum', 'mediaan_inkomen_huishouden']);

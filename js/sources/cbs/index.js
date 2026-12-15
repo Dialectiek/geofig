@@ -21,6 +21,8 @@ import { createFeatures } from './features.js';
 import { createAreaPrimitives } from './areas.js';
 import { legendHtml, distributionHtml, detailHtml, describe } from './panels.js';
 import { createCbsExporter } from './export.js';
+import './lang.js';
+import { t as tx } from '../../core/i18n.js';   // `t` is a tile in this file
 
 export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, filter, exporter, figure, share, tour }) {
   const LEVELS = createLevels();
@@ -108,7 +110,7 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
     S.level = levelForHeight(S.level, view.cameraHeight());
     if (badge) {
       badge.hidden = !on();
-      badge.textContent = S.level === 'pc6' ? 'Showing PC6 · zoom out for PC4 averages' : 'Showing PC4 (CBS figures per 4-digit postcode) · zoom in for PC6';
+      badge.textContent = S.level === 'pc6' ? tx('Showing PC6 · zoom out for PC4 averages') : tx('Showing PC4 (CBS figures per 4-digit postcode) · zoom in for PC6');
     }
     return prev !== S.level;
   }
@@ -154,7 +156,7 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
         .then((ids) => { t.level.tiles.set(t.key, 'done'); onTileLoaded(t, ids); })
         .catch((e) => {
           t.level.tiles.delete(t.key);
-          if (on()) ui.status(`CBS request failed (${e.message}). Move the map to retry. If this repeats, check network/CORS access to api.pdok.nl.`, true);
+          if (on()) ui.status(tx('CBS request failed ({error}). Move the map to retry. If this repeats, check network/CORS access to api.pdok.nl.', { error: e.message }), true);
         })
         .finally(() => {
           S.active--; S.done++; updateProgress(); pump();
@@ -191,11 +193,12 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
     const busy = S.active > 0 || S.queue.length > 0;
     ui.progress('cbs', busy ? S.done : 0, busy ? S.total : 0);
     if (!on()) return;
-    if (busy) ui.status(`Loading ${L().label} tiles ${S.done}/${S.total}…`);
+    if (busy) ui.status(tx('Loading {level} tiles {done}/{total}…', { level: L().label, done: S.done, total: S.total }));
     else if (!ui.status.isError()) {
       const dy = years.dataYearFor(S.year);
       const n = L().data.get(dy)?.size || 0;
-      ui.status(n ? `${NUM_FMT.format(n)} ${L().label} loaded (${dy}${years.isPending(S.year) ? ' boundaries' : ''}). Click an area for details.` : 'Move the camera over NL to load data.');
+      ui.status(n ? tx(years.isPending(S.year) ? '{n} {level} loaded ({year} boundaries). Click an area for details.' : '{n} {level} loaded ({year}). Click an area for details.', { n: NUM_FMT.format(n), level: L().label, year: dy })
+        : tx('Move the camera over NL to load data.'));
     }
   }
 
@@ -257,14 +260,14 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
     if (S.notified.has(key)) return;
     S.notified.add(key);
     const lbl = L().label;
-    if (counts.pending >= n * 0.9) ui.toast(`“${ind.label}” for ${S.year} has not been published yet at ${lbl} level (CBS fills it in later).`);
-    else if (counts.discontinued >= n * 0.9) ui.toast(`“${ind.label}” is not published at ${lbl} level.`);
-    else ui.toast(`“${ind.label}” has no published values for ${S.year} in the loaded ${lbl} areas.`);
+    if (counts.pending >= n * 0.9) ui.toast(tx('“{name}” for {year} has not been published yet at {level} level (CBS fills it in later).', { name: ind.label, year: S.year, level: lbl }));
+    else if (counts.discontinued >= n * 0.9) ui.toast(tx('“{name}” is not published at {level} level.', { name: ind.label, level: lbl }));
+    else ui.toast(tx('“{name}” has no published values for {year} in the loaded {level} areas.', { name: ind.label, year: S.year, level: lbl }));
   }
 
   // ---------------------------------------------------------------- legend, distribution, selected area
   const panelCtx = () => ({ S, L, ind: currentIndicator(), years, palette, statusCss, filterOn, filterMode: () => filter.mode('cbs'), evaluate });
-  const OFF_NOTE = '<p class="note" style="margin:0">CBS source is switched off.</p>';
+  const OFF_NOTE = `<p class="note" style="margin:0">${tx('CBS source is switched off.')}</p>`;
   function renderLegend() { legendEl.innerHTML = on() ? legendHtml(panelCtx()) : OFF_NOTE; }
 
   function inViewValues() {
@@ -288,7 +291,7 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
     if (!on()) { ui.distribution.setCount(''); distEl.innerHTML = OFF_NOTE; renderDetail(); return; }
     const { counts, vals } = inViewValues();
     const n = counts.ok + counts.secret + counts.pending + counts.discontinued;
-    ui.distribution.setCount(n ? `${NUM_FMT.format(n)} ${L().label}${filterOn() ? ' matching filter' : ''}` : '');
+    ui.distribution.setCount(n ? tx(filterOn() ? '{n} {level} matching filter' : '{n} {level}', { n: NUM_FMT.format(n), level: L().label }) : '');
     const sel = selectedFeature(), r = sel ? L().evals.get(sel.id) : null;
     distEl.innerHTML = distributionHtml(panelCtx(), counts, vals, r && r.s === 'ok' ? { v: r.v, label: sel.id } : null);
     S.inViewVals = vals;
@@ -297,11 +300,11 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
   function renderDetail() {
     if (!S.selected || ui.details.owner !== 'cbs') return;
     const f = selectedFeature();
-    ui.details.update('cbs', { title: `Selected ${f ? L().label : 'area'}`, badge: f ? f.id : '', html: detailHtml(panelCtx(), f, S.inViewVals) });
+    ui.details.update('cbs', { title: f ? tx('Selected {level}', { level: L().label }) : tx('Selected area'), badge: f ? f.id : '', html: detailHtml(panelCtx(), f, S.inViewVals) });
   }
   function select(hit) {
     S.selected = hit;
-    ui.details.show({ owner: 'cbs', title: `Selected ${L().label}`, badge: hit.id, html: '', onClose: clearSelection });
+    ui.details.show({ owner: 'cbs', title: tx('Selected {level}', { level: L().label }), badge: hit.id, html: '', onClose: clearSelection });
     renderPanels();
     highlightSelected();
   }
@@ -353,15 +356,15 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
   // ---------------------------------------------------------------- controls (in the CBS header)
   function indicatorOptionsHtml(selected) {
     const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
-    const groups = new Map([['Saved features', []]]);   // saved features first
+    const groups = new Map([['Saved features', []]]);   // saved features first (group names are keys; shown translated)
     for (const d of INDICATORS) { if (!groups.has(d.group)) groups.set(d.group, []); groups.get(d.group).push(d); }
     let html = '';
     for (const [g, list] of groups) {
       if (!list.length) continue;
-      html += `<optgroup label="CBS · ${esc(g)}">${list.map((d) => `<option value="${d.key}"${d.key === selected ? ' selected' : ''}>${esc(d.label)}</option>`).join('')}</optgroup>`;
+      html += `<optgroup label="CBS · ${esc(tx(g))}">${list.map((d) => `<option value="${d.key}"${d.key === selected ? ' selected' : ''}>${esc(d.label)}</option>`).join('')}</optgroup>`;
     }
     if (S.rawFields?.length) {
-      html += `<optgroup label="CBS · ${RAW_GROUP}">${S.rawFields.map((k) => `<option value="${k}"${k === selected && !indicatorByKey.has(k) ? ' selected' : ''}>${k}</option>`).join('')}</optgroup>`;
+      html += `<optgroup label="CBS · ${tx(RAW_GROUP)}">${S.rawFields.map((k) => `<option value="${k}"${k === selected && !indicatorByKey.has(k) ? ' selected' : ''}>${k}</option>`).join('')}</optgroup>`;
     }
     return html;
   }
@@ -387,7 +390,7 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
       b.type = 'button';
       b.setAttribute('role', 'radio');
       b.setAttribute('aria-checked', String(y === S.year));
-      b.innerHTML = `${y}<span class="badge">${info == null ? '…' : info.published ? (info.assumed ? 'assumed' : 'published') : 'not yet'}</span>`;
+      b.innerHTML = `${y}<span class="badge">${info == null ? '…' : info.published ? (info.assumed ? tx('assumed') : tx('published')) : tx('not yet')}</span>`;
       b.addEventListener('click', () => {
         S.year = y;   // a locked scale stays: the years are compared on the same classes
         buildYearSwitch(); scheduleLoad(); recompute(); notifyUnpublishedYear();
@@ -396,15 +399,14 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
     }
     const info = years.info[S.year];
     ui.setInfo(el.yearInfo, info && info.published === false
-      ? `CBS has not published ${S.year} data yet; it turns into a coloured map automatically once it appears in the API.`
-      : S.year >= 2023 ? 'Recent years are completed by CBS over ~3 years: gray areas / fields will fill in later.' : '');
+      ? tx('CBS has not published {year} data yet; it turns into a coloured map automatically once it appears in the API.', { year: S.year })
+      : S.year >= 2023 ? tx('Recent years are completed by CBS over ~3 years: gray areas / fields will fill in later.') : '');
   }
   function notifyUnpublishedYear() {
     if (!years.isPending(S.year)) return;
-    ui.modal(`${S.year} data not published yet`,
-      `CBS has not yet published PC6/PC4 statistics for <b>${S.year}</b> in the PDOK API.<br><br>
-       The map shows the ${years.dataYearFor(S.year)} postcode boundaries in <b>gray</b> (= filled in later).
-       It switches to colour automatically once ${S.year} appears in the API.`);
+    ui.modal(tx('{year} data not published yet', { year: S.year }),
+      tx('CBS has not yet published PC6/PC4 statistics for <b>{year}</b> in the PDOK API.<br><br>The map shows the {boundaries} postcode boundaries in <b>gray</b> (= filled in later). It switches to colour automatically once {year} appears in the API.',
+        { year: S.year, boundaries: years.dataYearFor(S.year) }));
   }
   const unlockAll = () => { for (const lv of Object.values(LEVELS)) lv.locked = null; };
   // spectrum or reverse changed: a locked scale keeps its class breaks and only gets the new colours
@@ -417,34 +419,34 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
     body.append(o.yearSwitch.closest('.block'), o.indicator.closest('.block'), o.classify.closest('.block'));
     // their explanations go behind an (i) next to the label instead of a note under the control
     const infoAfter = (lbl, label) => { lbl.classList.add('lbl-row'); lbl.insertAdjacentHTML('beforeend', ui.info('', label)); return lbl.querySelector('.info-i'); };
-    el.yearInfo = infoAfter(o.yearSwitch.previousElementSibling, 'About the data years');
-    el.indicatorInfo = infoAfter(o.indicator.closest('.block').querySelector('label.lbl'), 'About this indicator');
+    el.yearInfo = infoAfter(o.yearSwitch.previousElementSibling, tx('About the data years'));
+    el.indicatorInfo = infoAfter(o.indicator.closest('.block').querySelector('label.lbl'), tx('About this indicator'));
     o.yearNote.hidden = true; o.indicatorNote.hidden = true;
     // Saved features get their own section in the left panel, between Data sources and Map.
-    const fb = ui.left.block('feat-block', 'Features');
+    const fb = ui.left.block('feat-block', tx('Features'));
     fb.insertAdjacentHTML('beforeend', `<div id="feat-list" style="margin-bottom:8px"></div>
-      <a href="#" id="feat-new">+ feature</a>
+      <a href="#" id="feat-new">+ ${tx('feature')}</a>
       <div id="feat-form" hidden>
-        <input type="search" id="feat-name" placeholder="name, e.g. total_gas_m3" aria-label="Feature name" autocomplete="off">
-        <textarea id="feat-formula" rows="4" placeholder="formula, e.g. gemiddeld_gasverbruik_woning * aantal_woningen" aria-label="Formula" spellcheck="false" style="width:100%;box-sizing:border-box;padding:6px 8px;resize:vertical"></textarea>
-        <button type="button" id="feat-save">Save</button> <button type="button" id="feat-cancel">Cancel</button>${ui.info('A feature is a formula over CBS fields and indicators, with the same names as in the Expression tab. Start typing and pick a name from the suggestions; after a name, type [ to pick another year (name[2020]). Use + - * / and ( ); comparisons (> < =) and AND / OR / NOT give 1 or 0. Formulas cannot use other saved features. Saved features can colour the map, be filtered on and be exported; they are stored in this browser.', 'How to write a formula')}
+        <input type="search" id="feat-name" placeholder="${tx('name, e.g. total_gas_m3')}" aria-label="${tx('Feature name')}" autocomplete="off">
+        <textarea id="feat-formula" rows="4" placeholder="${tx('formula, e.g. gemiddeld_gasverbruik_woning * aantal_woningen')}" aria-label="${tx('Formula')}" spellcheck="false" style="width:100%;box-sizing:border-box;padding:6px 8px;resize:vertical"></textarea>
+        <button type="button" id="feat-save">${tx('Save')}</button> <button type="button" id="feat-cancel">${tx('Cancel')}</button>${ui.info(tx('A feature is a formula over CBS fields and indicators, with the same names as in the Expression tab. Start typing and pick a name from the suggestions; after a name, type [ to pick another year (name[2020]). Use + - * / and ( ); comparisons (> < =) and AND / OR / NOT give 1 or 0. Formulas cannot use other saved features. Saved features can colour the map, be filtered on and be exported; they are stored in this browser.'), tx('How to write a formula'))}
         <p class="note fx-msg" id="feat-msg" role="status"></p>
       </div>`);
     el.palette.innerHTML = '';
     for (const [k, label] of Object.entries(PALETTE_LABELS)) el.palette.appendChild(new Option(label, k, false, k === S.palette));
-    el.lock.closest('label').insertAdjacentHTML('afterend', '<label class="check"><input id="reverse" type="checkbox"> Reverse spectrum</label>');
+    el.lock.closest('label').insertAdjacentHTML('afterend', `<label class="check"><input id="reverse" type="checkbox"> ${tx('Reverse spectrum')}</label>`);
     el.opacity.value = String(S.opacity);
     el.classify.closest('.block').insertAdjacentHTML('beforeend', `
       <div>
-        <label class="lbl" for="view-mode">View</label>
+        <label class="lbl" for="view-mode">${tx('View')}</label>
         <select id="view-mode">
-          <option value="flat">Flat polygons</option>
-          <option value="extrude">Extruded polygons (height = value)</option>
-          <option value="bars">Hexagon bars (height = value)</option>
+          <option value="flat">${tx('Flat polygons')}</option>
+          <option value="extrude">${tx('Extruded polygons (height = value)')}</option>
+          <option value="bars">${tx('Hexagon bars (height = value)')}</option>
         </select>
       </div>
       <div>
-        <label class="lbl" for="max-height">Max height <span id="max-height-val"></span></label>
+        <label class="lbl" for="max-height">${tx('Max height')} <span id="max-height-val"></span></label>
         <input id="max-height" type="range" min="50" max="1500" step="50" value="${S.maxHeight}">
       </div>`);
     const q = (id) => body.querySelector(`#${id}`);
@@ -453,8 +455,8 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
     el.indicator.addEventListener('change', () => { S.indicator = el.indicator.value; unlockAll(); showNote(); renderFeatures(); recompute(); });
     // The indicator menu shows each value's raw name with its description underneath, and can be searched.
     attachPicker(el.indicator, {
-      label: 'Indicator',
-      describe: (o) => { const d = indicatorByKey.get(o.value); return d ? describeIndicator(d) : { k: o.value, d: describeField(o.value) || 'raw CBS field' }; },
+      label: tx('Indicator'),
+      describe: (o) => { const d = indicatorByKey.get(o.value); return d ? describeIndicator(d) : { k: o.value, d: describeField(o.value) || tx('raw CBS field') }; },
     });
     // "+ feature": a named formula that becomes an indicator (features.js); saving selects it.
     const fq = (id) => fb.querySelector(`#${id}`), help = '';   // the explanation is behind the (i)
@@ -468,12 +470,12 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
       const err = features.check(src, S.rawFields);
       if (!err) {
         box.classList.add('good'); msg.classList.add('good');
-        msg.textContent = S.rawFields ? '✓ Valid' : '✓ Valid (field names are checked once data has loaded)';
+        msg.textContent = S.rawFields ? tx('✓ Valid') : tx('✓ Valid (field names are checked once data has loaded)');
         return;
       }
       box.classList.add('bad'); msg.classList.add('bad');
       const snippet = src.slice(Math.max(0, err.pos - 18), err.pos + 18).replace(/\n/g, ' ');
-      msg.textContent = `${err.message} (at character ${err.pos + 1}: …${snippet}…)`;
+      msg.textContent = `${err.message} (${tx('at character {n}', { n: err.pos + 1 })}: …${snippet}…)`;
     }
     const checkSoon = debounce(checkFormula, 250);
     fq('feat-formula').addEventListener('input', checkSoon);
@@ -481,17 +483,17 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
     // and after "name[" the data years.
     attachAutocomplete(fq('feat-formula'), {
       items: () => [
-        ...INDICATORS.filter((d) => features.isBuiltIn(d.key)).map((d) => ({ k: d.key, d: `${d.label} · computed` })),
-        ...(S.rawFields || []).filter((k) => !indicatorByKey.has(k)).map((k) => ({ k, d: describeField(k) || 'raw CBS field' })),
-        { k: 'AND', d: 'both are true (1 / 0)' }, { k: 'OR', d: 'either is true (1 / 0)' }, { k: 'NOT', d: 'the opposite (1 / 0)' },
+        ...INDICATORS.filter((d) => features.isBuiltIn(d.key)).map((d) => ({ k: d.key, d: `${d.label} · ${tx('computed')}` })),
+        ...(S.rawFields || []).filter((k) => !indicatorByKey.has(k)).map((k) => ({ k, d: describeField(k) || tx('raw CBS field') })),
+        { k: 'AND', d: tx('both are true (1 / 0)') }, { k: 'OR', d: tx('either is true (1 / 0)') }, { k: 'NOT', d: tx('the opposite (1 / 0)') },
       ],
-      years: () => CBS.YEARS.map((y) => ({ y, d: years.info[y]?.published === false ? 'that year (not published yet)' : 'that year' })),
+      years: () => CBS.YEARS.map((y) => ({ y, d: years.info[y]?.published === false ? tx('that year (not published yet)') : tx('that year') })),
       onAccept: checkFormula,
     });
     const renderFeatures = () => {   // one box per feature, styled like the data sources: name (click = colour the map by it), edit and delete, formula below
       fq('feat-list').innerHTML = features.list().map((x) => `<div class="src" data-name="${esc(x.name)}"><div class="src-headrow">
         <button type="button" class="src-head" data-f="show"><span class="src-title">${esc(x.name)}</span></button>
-        <span class="src-state" style="margin-right:10px;white-space:nowrap"><a href="#" data-f="edit">edit</a>&nbsp;&nbsp;<a href="#" data-f="delete">delete</a></span></div>
+        <span class="src-state" style="margin-right:10px;white-space:nowrap"><a href="#" data-f="edit">${tx('edit')}</a>&nbsp;&nbsp;<a href="#" data-f="delete">${tx('delete')}</a></span></div>
         <div class="src-body note" style="margin:0;overflow-wrap:anywhere">${esc(x.formula)}</div></div>`).join('');
     };
     const featuresChanged = () => { unlockAll(); buildIndicatorSelect(); renderFeatures(); filter.refresh('cbs', { fields: true }); scheduleLoad(); recompute(); };
@@ -510,7 +512,7 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
       e.preventDefault();
       if (a.dataset.f === 'show') { S.indicator = ft.name; unlockAll(); buildIndicatorSelect(); renderFeatures(); recompute(); }
       else if (a.dataset.f === 'edit') openForm(ft);
-      else if (confirm(`Delete the feature “${ft.name}”?`)) { features.remove(ft.name); S.indicator = CBS.DEFAULT_INDICATOR; featuresChanged(); }
+      else if (confirm(tx('Delete the feature “{name}”?', { name: ft.name }))) { features.remove(ft.name); S.indicator = CBS.DEFAULT_INDICATOR; featuresChanged(); }
     });
     el.classify.addEventListener('change', () => { S.classify = el.classify.value; unlockAll(); recompute(); });
     el.palette.addEventListener('change', () => { S.palette = el.palette.value; recolorLocked(); store.set('palette', S.palette); recompute(); });
@@ -519,7 +521,7 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
     el.lock.addEventListener('change', () => { S.lock = el.lock.checked; unlockAll(); recompute(); });
     el.opacity.addEventListener('input', () => { S.opacity = Number(el.opacity.value); recompute(); });
     el.view.addEventListener('change', () => { S.view = el.view.value; recompute(); });
-    const showMax = () => { el.maxHeightVal.textContent = `(${el.maxHeight.value} m at PC6, ×${LEVELS.pc4.heightFactor} at PC4)`; };
+    const showMax = () => { el.maxHeightVal.textContent = `(${tx('{m} m at PC6, ×{f} at PC4', { m: el.maxHeight.value, f: LEVELS.pc4.heightFactor })})`; };
     showMax();
     el.maxHeight.addEventListener('input', showMax);
     el.maxHeight.addEventListener('change', () => { S.maxHeight = Number(el.maxHeight.value); if (S.view !== 'flat') recompute(); });
@@ -535,11 +537,11 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
           if (typeof ft?.name !== 'string' || typeof ft?.formula !== 'string') continue;
           const mine = features.get(ft.name);
           if (mine?.formula === ft.formula) continue;
-          if (mine && !confirm(`The shared view uses a feature “${ft.name}” with a different formula.\n\nShared: ${ft.formula}\nYours: ${mine.formula}\n\nReplace yours with the shared one?`)) {
-            notes.push(`your own feature “${ft.name}” was kept, so the map can differ`); continue;
+          if (mine && !confirm(tx('The shared view uses a feature “{name}” with a different formula.\n\nShared: {shared}\nYours: {yours}\n\nReplace yours with the shared one?', { name: ft.name, shared: ft.formula, yours: mine.formula }))) {
+            notes.push(tx('your own feature “{name}” was kept, so the map can differ', { name: ft.name })); continue;
           }
           const err = features.save(ft.name, ft.formula, null, mine ? ft.name : null);
-          if (err) notes.push(`feature “${ft.name}” skipped (${err})`);
+          if (err) notes.push(tx('feature “{name}” skipped ({error})', { name: ft.name, error: err }));
         }
         if (CBS.YEARS.includes(s.year)) S.year = s.year;
         if (typeof s.indicator === 'string' && s.indicator) S.indicator = s.indicator;
@@ -597,9 +599,9 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
     },
     value: (f, key) => evaluate(f, indicatorFor(key), f.level),
     completions: () => [
-      ...INDICATORS.map((d) => ({ k: d.key, d: `${d.label} · computed` })),
-      ...(S.rawFields || []).filter((k) => !indicatorByKey.has(k)).map((k) => ({ k, d: describeField(k) || 'raw CBS field' })),
-      { k: 'id', d: 'area postcode (text)' }, { k: 'postcode6', d: 'PC6 postcode (text)' }, { k: 'postcode', d: 'PC4 postcode' },
+      ...INDICATORS.map((d) => ({ k: d.key, d: `${d.label} · ${tx('computed')}` })),
+      ...(S.rawFields || []).filter((k) => !indicatorByKey.has(k)).map((k) => ({ k, d: describeField(k) || tx('raw CBS field') })),
+      { k: 'id', d: tx('area postcode (text)') }, { k: 'postcode6', d: tx('PC6 postcode (text)') }, { k: 'postcode', d: tx('PC4 postcode') },
     ],
     knownNames: () => (S.rawFields ? new Set([...INDICATORS.map((d) => d.key), ...S.rawFields, 'id', 'postcode6', 'postcode']) : null),
     // Indicator keys use the same computation as the map; raw fields the published value.
@@ -616,8 +618,8 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
       if (st === null) return String(v);   // genuine text such as an income band or postcode
       return undefined;
     },
-    emptyNote: () => (years.isPending(S.year) ? ` (${S.year} is not published yet)` : ''),
-    note: () => `Applies to the level on screen (${L().label}); counts such as residents are PC4 totals when zoomed out.`,
+    emptyNote: () => (years.isPending(S.year) ? ` (${tx('{year} is not published yet', { year: S.year })})` : ''),
+    note: () => tx('Applies to the level on screen ({level}); counts such as residents are PC4 totals when zoomed out.', { level: L().label }),
     // Example questions (Filter tab). Thresholds are illustrative; users adjust them in the expression editor.
     examples: () => [
       { label: 'Busy postcodes with many rented homes', expr: 'aantal_inwoners > 300 AND percentage_huurwoningen > 20',
@@ -642,11 +644,11 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
       if (!on()) return null;
       const ind = currentIndicator(), level = L(), pending = years.isPending(S.year);
       const { rows, gradient } = pending ? { rows: [] } : scaleLegendRows(level.scale, (v) => fmtShort(v, ind), ind.unit, palette());
-      rows.push({ color: statusCss('secret'), label: 'Suppressed for privacy' }, { color: statusCss('pending'), label: 'Filled in later by CBS' });
-      if (filterOn()) rows.push({ color: '#ffffff', label: `Does not match the filter (${filter.mode('cbs') === 'hide' ? 'hidden' : 'dimmed'})`, dashed: true });
+      rows.push({ color: statusCss('secret'), label: tx('Suppressed for privacy') }, { color: statusCss('pending'), label: tx('Filled in later by CBS') });
+      if (filterOn()) rows.push({ color: '#ffffff', label: filter.mode('cbs') === 'hide' ? tx('Does not match the filter (hidden)') : tx('Does not match the filter (dimmed)'), dashed: true });
       const f = filter.describe('cbs');
-      return { title: ind.label, subtitle: `CBS · ${level.label} · ${S.year}${pending ? ` (not published; ${years.dataYearFor(S.year)} boundaries)` : ''}`,
-        note: f ? `Filter: ${f}` : '', rows, gradient };
+      return { title: ind.label, subtitle: `CBS · ${level.label} · ${S.year}${pending ? ` (${tx('not published; {year} boundaries', { year: years.dataYearFor(S.year) })})` : ''}`,
+        note: f ? tx('Filter: {filter}', { filter: f }) : '', rows, gradient };
     },
   });
 
@@ -667,15 +669,15 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
   return {
     key: 'cbs',
     title: 'CBS',
-    sub: 'Postcode statistics PC6 / PC4 · via PDOK',
+    sub: tx('Postcode statistics PC6 / PC4 · via PDOK'),
     links: [
-      { label: 'Dataset', href: 'https://www.pdok.nl/introductie/-/article/cbspostcode6' },
-      { label: 'Metadata (NGR)', href: 'https://www.nationaalgeoregister.nl/geonetwork/srv/api/records/e9841ae6-8f1d-460f-9506-a6b5ed2dc15f' },
+      { label: tx('Dataset'), href: 'https://www.pdok.nl/introductie/-/article/cbspostcode6' },
+      { label: tx('Metadata (NGR)'), href: 'https://www.nationaalgeoregister.nl/geonetwork/srv/api/records/e9841ae6-8f1d-460f-9506-a6b5ed2dc15f' },
       { label: 'API', href: 'https://api.pdok.nl/cbs/postcode6/ogc/v1' },
-      { label: 'Licence: CC BY 4.0', href: 'https://creativecommons.org/licenses/by/4.0/' },
-      { label: 'Municipal boundaries (NGR)', href: 'https://www.nationaalgeoregister.nl/geonetwork/srv/dut/catalog.search#/metadata/effe1ab0-073d-437c-af13-df5c5e07d6cd' },
+      { label: tx('Licence: CC BY 4.0'), href: 'https://creativecommons.org/licenses/by/4.0/' },
+      { label: tx('Municipal boundaries (NGR)'), href: 'https://www.nationaalgeoregister.nl/geonetwork/srv/dut/catalog.search#/metadata/effe1ab0-073d-437c-af13-df5c5e07d6cd' },
     ],
-    attribution: 'CBS Kerncijfers per postcode (CC BY 4.0); postcode areas: CBS and Esri Nederland',
+    attribution: tx('CBS Kerncijfers per postcode (CC BY 4.0); postcode areas: CBS and Esri Nederland'),
     check: () => net.fetchJSON(`${LEVELS.pc6.api}?f=json&limit=1`, null, 8000),
     mount,
     setEnabled(enabled) {
@@ -686,12 +688,12 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
     },
     async start() {
       recompute();
-      ui.status('Checking which years CBS has published…');
+      ui.status(tx('Checking which years CBS has published…'));
       try {
         const ok = await years.probe();
-        if (!ok) ui.status('The API ignored the year filter: years are filtered in the browser (slower).', true);
+        if (!ok) ui.status(tx('The API ignored the year filter: years are filtered in the browser (slower).'), true);
       } catch (e) {
-        ui.status(`Could not reach the PDOK API (${e.message}). Check network/CORS access to api.pdok.nl.`, true);
+        ui.status(tx('Could not reach the PDOK API ({error}). Check network/CORS access to api.pdok.nl.', { error: e.message }), true);
         years.assumeAll();
       }
       S.ready = true;

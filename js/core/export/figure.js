@@ -1,3 +1,4 @@
+import { t } from '../i18n.js';
 // Map figure export (PNG): the current map view with a title, the legends of the visible layers, the active
 // filter and the credits of the sources in use. Registered as a card in the Export tab.
 //
@@ -22,7 +23,7 @@ export function createFigureExporter({ view, sources, exporter }) {
 
   async function produce(o, progress) {
     const scale = o.resolution === '2x' ? 2 : 1;
-    progress('rendering the map…');
+    progress(t('rendering the map…'));
     const mapBlob = await view.capture(scale);
     const img = await createImageBitmap(mapBlob);
     const k = img.width / view.scene.canvas.clientWidth;          // CSS px -> image px
@@ -39,10 +40,10 @@ export function createFigureExporter({ view, sources, exporter }) {
     const cv = document.createElement('canvas');
     let g = cv.getContext('2d');
     // footer: credits (wrapped) on the left, "Made with Geofig NL" on the right
-    const right = `Made with Geofig NL · ${new Date().toISOString().slice(0, 10)}`;
+    const right = `${t('Made with Geofig NL')} · ${new Date().toISOString().slice(0, 10)}`;
     g.font = font(10.5, 600);
     const rw = g.measureText(right).width;
-    const creditLines = wrap(g, `Data: ${credits.join(' · ')}`, font(10.5), img.width - rw - px(40));
+    const creditLines = wrap(g, `${t('Data:')} ${credits.join(' · ')}`, font(10.5), img.width - rw - px(40));
     const lineH = px(14), footH = px(16) + creditLines.length * lineH;
     cv.width = img.width; cv.height = img.height + footH;
     g = cv.getContext('2d');
@@ -55,7 +56,7 @@ export function createFigureExporter({ view, sources, exporter }) {
     if (items[0]?.note) lines.push([items[0].note, font(11), MUTED]);
     const maxW = img.width * 0.6;
     const wrapped = [];
-    for (const [t, f, c] of lines) for (const w of wrap(g, t, f, maxW)) wrapped.push([w, f, c]);
+    for (const [txt, f, c] of lines) for (const w of wrap(g, txt, f, maxW)) wrapped.push([w, f, c]);
     const logoH = logoImg ? px(26) : 0, logoW = logoImg ? Math.round(logoImg.width * logoH / logoImg.height) : 0;
     if (!logoImg && !wrapped.length) wrapped.push(['Geofig NL', font(16, 700), INK]);
     panel(g, px(12), px(12), wrapped, px(10), px(4), logoImg && { img: logoImg, w: logoW, h: logoH, gap: wrapped.length ? px(8) : 0 });
@@ -164,12 +165,12 @@ export function createFigureExporter({ view, sources, exporter }) {
     available: () => ({ ok: true }),
     scopes: () => [{ key: 'view', label: 'The current map view.' }],
     options: () => [{ key: 'resolution', label: 'Resolution', default: '1x', items: [{ key: '1x', label: 'Screen' }, { key: '2x', label: 'Double (for print)' }] }],
-    note: () => 'Contains the map only (no panels), with title, legend, active filter and data credits drawn in. Check that the credits fit your use.',
+    note: () => t('Contains the map only (no panels), with title, legend, active filter and data credits drawn in. Check that the credits fit your use.'),
     columns: () => [],
     fileName: () => {
-      const t = (sorted().map((l) => l.legend()).find(Boolean)?.title || 'map').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+      const slug = (sorted().map((l) => l.legend()).find(Boolean)?.title || 'map').toLowerCase().replace(/ı/g, 'i').normalize('NFD').replace(/[̀-ͯ]/g, '')
         .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
-      return `geofig_figure_${t}`;
+      return `geofig_figure_${slug}`;
     },
     produce,
   });

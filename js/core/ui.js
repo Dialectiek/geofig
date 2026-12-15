@@ -10,6 +10,7 @@
 //   ui.status / ui.progress / ui.toast / ui.modal / ui.tooltip
 //   ui.info(text) / ui.setInfo(btn, text)   an (i) icon: explanations stay out of view until hovered, focused or tapped
 import { $, esc } from './util.js';
+import { t } from './i18n.js';
 
 export function createUI({ bus }) {
   const mapWrap = $('map-wrap');
@@ -23,7 +24,7 @@ export function createUI({ bus }) {
 
   // ---------------------------------------------------------------- left panel: sources + extra blocks
   const panelHead = document.querySelector('#panel .panel-head');
-  panelHead.insertAdjacentHTML('afterend', '<section class="block" id="src-block"><h2>Data sources</h2></section>');
+  panelHead.insertAdjacentHTML('afterend', `<section class="block" id="src-block"><h2>${t('Data sources')}</h2></section>`);
   const sourcesEl = $('src-block');
   let lastBlock = sourcesEl;
   const left = {
@@ -39,9 +40,9 @@ export function createUI({ bus }) {
   // ---------------------------------------------------------------- map overlays
   mapWrap.insertAdjacentHTML('beforeend', `
     <div id="map-tl"></div>
-    <div id="pc6-modal" hidden role="dialog" aria-modal="true"><div class="box"><h3 id="pc6-modal-title"></h3><div id="pc6-modal-body"></div><button id="pc6-modal-ok" type="button">OK</button></div></div>
-    <div id="pc6-toast" hidden role="status"><span id="pc6-toast-text"></span><button id="pc6-toast-close" type="button" aria-label="Close">✕</button></div>
-    <button id="rp-open" type="button" hidden>☰ Filter &amp; details</button>`);
+    <div id="pc6-modal" hidden role="dialog" aria-modal="true"><div class="box"><h3 id="pc6-modal-title"></h3><div id="pc6-modal-body"></div><button id="pc6-modal-ok" type="button">${t('OK')}</button></div></div>
+    <div id="pc6-toast" hidden role="status"><span id="pc6-toast-text"></span><button id="pc6-toast-close" type="button" aria-label="${t('Close')}">✕</button></div>
+    <button id="rp-open" type="button" hidden>☰ ${t('Filter & details')}</button>`);
   const mapTL = $('map-tl');
   const mapOverlay = {
     badge(id) { mapTL.insertAdjacentHTML('beforeend', `<div class="map-badge" id="${id}"></div>`); return $(id); },
@@ -116,16 +117,16 @@ export function createUI({ bus }) {
       },
     };
   }
-  const legend = card('legend', 'Legend');
-  const distribution = card('dist', 'Distribution in view');
+  const legend = card('legend', t('Legend'));
+  const distribution = card('dist', t('Distribution in view'));
   // the original legend / distribution blocks of index.html are no longer used as such
   original.legend.closest('.block')?.remove();
   original.stats.closest('.block')?.remove();
 
   // ---------------------------------------------------------------- right panel with tabs
   document.body.insertAdjacentHTML('beforeend', `
-    <aside id="rpanel" aria-label="Filter and details">
-      <header class="rp-head"><span>Filter &amp; details</span><button id="rp-close" type="button" aria-label="Close panel">✕</button></header>
+    <aside id="rpanel" aria-label="${t('Filter and details')}">
+      <header class="rp-head"><span>${t('Filter & details')}</span><button id="rp-close" type="button" aria-label="${t('Close panel')}">✕</button></header>
       <div class="seg rp-tabs" role="tablist"></div>
       <div class="rp-tabpanels"></div>
     </aside>`);
@@ -180,21 +181,21 @@ export function createUI({ bus }) {
       if (o && owner !== o) return;
       const prev = owner;
       owner = null; onClose = null;
-      detTitle.firstChild.textContent = 'Selected ';
+      detTitle.firstChild.textContent = `${t('Selected')} `;
       original.detailClose.hidden = true;
-      original.detail.innerHTML = '<p class="note" style="margin:0">Click an area or a building on the map to see its figures here.</p>';
+      original.detail.innerHTML = `<p class="note" style="margin:0">${t('Click an area or a building on the map to see its figures here.')}</p>`;
       right.badge('detail', '');
       if (prev) bus.emit('selection:changed', { owner: null });
     },
   };
   original.detailClose.addEventListener('click', () => { const fn = onClose; details.clear(); fn?.(); });
-  right.addTab('detail', 'Selected', det);
+  right.addTab('detail', t('Selected'), det);
   details.clear();
 
   // ---------------------------------------------------------------- info icons
   // Only what is needed stays in view; explanations sit behind an (i) next to the control they explain.
   // ui.info(text) returns the HTML of the icon (hidden when text is empty); ui.setInfo(btn, text) changes its text.
-  const info = (text, label = 'More information') =>
+  const info = (text, label = t('More information')) =>
     `<button type="button" class="info-i" aria-label="${esc(label)}" data-tip="${esc(text || '')}"${text ? '' : ' hidden'}>i</button>`;
   function setInfo(btn, text) {
     if (!btn) return;

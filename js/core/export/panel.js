@@ -24,6 +24,7 @@
 //        emit({ properties, geometry|null }) per row; progress(text); throw / check signal.aborted to stop.
 import { CONFIG } from '../config.js';
 import { NUM_FMT, esc, debounce } from '../util.js';
+import { t } from '../i18n.js';
 
 class TooLarge extends Error {}
 
@@ -37,26 +38,26 @@ export function createExportPanel({ ui, bus }) {
   root.className = 'block';
   root.id = 'exp-block';
   root.innerHTML = `
-    <h2>Export & Share</h2>
+    <h2>${t('Export & Share')}</h2>
     <div id="exp-files"></div>
-    <div class="lbl lbl-row" style="margin-top:12px">Tables (areas, buildings)${ui.info('Exports the attributes of the features (not their shapes, unless you choose a geometry). The active filter applies.')}</div>
-    <div class="seg" id="exp-format" role="radiogroup" aria-label="Table format">
+    <div class="lbl lbl-row" style="margin-top:12px">${t('Tables (areas, buildings)')}${ui.info(t('Exports the attributes of the features (not their shapes, unless you choose a geometry). The active filter applies.'))}</div>
+    <div class="seg" id="exp-format" role="radiogroup" aria-label="${t('Table format')}">
       <button type="button" role="radio" data-fmt="geojson" aria-checked="true">GeoJSON</button>
       <button type="button" role="radio" data-fmt="csv" aria-checked="false">CSV</button>
     </div>
     <div id="exp-cards"></div>
     <div class="flt-actions">
-      <button id="exp-go" type="button" class="exp-go">Export</button>
-      <button id="exp-cancel" type="button" hidden>Cancel</button>
-      ${ui.info(`Files above ${CONFIG.EXPORT_MAX_MB} MB are refused: add a filter, pick fewer attributes or export in view.`)}
+      <button id="exp-go" type="button" class="exp-go">${t('Export')}</button>
+      <button id="exp-cancel" type="button" hidden>${t('Cancel')}</button>
+      ${ui.info(t('Files above {mb} MB are refused: add a filter, pick fewer attributes or export in view.', { mb: CONFIG.EXPORT_MAX_MB }))}
     </div>
     <p class="exp-msg" id="exp-msg" role="status"></p>`;
-  ui.right.addTab('export', 'Export & Share', root);
+  ui.right.addTab('export', t('Export & Share'), root);
   const q = (s) => root.querySelector(s);
   const cardsEl = q('#exp-cards'), filesEl = q('#exp-files'), msg = q('#exp-msg'), go = q('#exp-go'), cancel = q('#exp-cancel');
-  const say = (t, kind = '') => { msg.textContent = t; msg.className = `exp-msg ${kind}`; };
+  const say = (text, kind = '') => { msg.textContent = text; msg.className = `exp-msg ${kind}`; };
 
-  const select = (name, list, sel) => `<select data-k="${name}">${list.map((o) => `<option value="${o.key}"${o.key === sel ? ' selected' : ''}>${esc(o.label)}</option>`).join('')}</select>`;
+  const select = (name, list, sel) => `<select data-k="${name}">${list.map((o) => `<option value="${o.key}"${o.key === sel ? ' selected' : ''}>${esc(t(o.label))}</option>`).join('')}</select>`;
   function optsOf(x) {
     let o = opts.get(x.key);
     if (!o) { o = { on: x.defaultOn ?? true, scope: x.scopes()[0]?.key, fields: x.fieldSets?.()[0]?.key, geometry: x.geometries?.()[0]?.key }; opts.set(x.key, o); }
@@ -66,25 +67,25 @@ export function createExportPanel({ ui, bus }) {
   function render() {
     const files = exporters.filter((x) => x.produce), tables = exporters.filter((x) => !x.produce);
     filesEl.innerHTML = files.map(card).join('');
-    cardsEl.innerHTML = tables.length ? tables.map(card).join('') : '<p class="note">Nothing to export yet.</p>';
+    cardsEl.innerHTML = tables.length ? tables.map(card).join('') : `<p class="note">${t('Nothing to export yet.')}</p>`;
   }
   function card(x) {
     const o = optsOf(x), av = x.available();
     const row = (label, html) => `<label class="exp-row"><span>${label}</span>${html}</label>`;
     // a single area is not a choice: its description joins the explanation behind the (i)
-    const single = x.scopes().length > 1 ? '' : x.scopes()[0]?.label || '';
+    const single = x.scopes().length > 1 ? '' : t(x.scopes()[0]?.label || '');
     const tip = [single, x.note?.(o) || ''].filter(Boolean).join('\n\n');
     const status = x.status?.(o) || '';
     return `<div class="exp-card${av.ok ? '' : ' off'}" data-key="${x.key}">
-      <label class="check exp-title"><input type="checkbox" data-k="on"${o.on ? ' checked' : ''}${av.ok ? '' : ' disabled'}> ${esc(x.label)}${ui.info(tip, `About ${x.label}`)}</label>
-      ${av.ok ? '' : `<p class="note exp-reason">${esc(av.reason || 'Not available right now.')}</p>`}
+      <label class="check exp-title"><input type="checkbox" data-k="on"${o.on ? ' checked' : ''}${av.ok ? '' : ' disabled'}> ${esc(t(x.label))}${ui.info(tip, t('About {what}', { what: t(x.label) }))}</label>
+      ${av.ok ? '' : `<p class="note exp-reason">${esc(av.reason || t('Not available right now.'))}</p>`}
       <div class="exp-opts"${av.ok ? '' : ' hidden'}>
-        ${x.scopes().length > 1 ? row('Area', select('scope', x.scopes(), o.scope)) : ''}
-        ${(x.options?.(o) || []).map((sp) => row(esc(sp.label), sp.items
-          ? `<select data-k="${sp.key}">${sp.default === undefined ? `<option value="">${esc(sp.placeholder || 'Choose…')}</option>` : ''}${sp.items.map((it) => `<option value="${esc(it.key)}"${it.key === (o[sp.key] ?? sp.default) ? ' selected' : ''}>${esc(it.label)}</option>`).join('')}</select>`
-          : `<select disabled><option>${esc(sp.placeholder || 'Loading…')}</option></select>`)).join('')}
-        ${x.fieldSets ? row('Attributes', select('fields', x.fieldSets(), o.fields)) : ''}
-        ${x.geometries && format === 'geojson' ? row('Geometry', select('geometry', x.geometries(), o.geometry)) : ''}
+        ${x.scopes().length > 1 ? row(t('Area'), select('scope', x.scopes(), o.scope)) : ''}
+        ${(x.options?.(o) || []).map((sp) => row(esc(t(sp.label)), sp.items
+          ? `<select data-k="${sp.key}">${sp.default === undefined ? `<option value="">${esc(t(sp.placeholder || 'Choose…'))}</option>` : ''}${sp.items.map((it) => `<option value="${esc(it.key)}"${it.key === (o[sp.key] ?? sp.default) ? ' selected' : ''}>${esc(t(it.label))}</option>`).join('')}</select>`
+          : `<select disabled><option>${esc(t(sp.placeholder || 'Loading…'))}</option></select>`)).join('')}
+        ${x.fieldSets ? row(t('Attributes'), select('fields', x.fieldSets(), o.fields)) : ''}
+        ${x.geometries && format === 'geojson' ? row(t('Geometry'), select('geometry', x.geometries(), o.geometry)) : ''}
         ${x.warning?.(o) ? `<p class="exp-warn" role="note">⚠ ${esc(x.warning(o))}</p>` : ''}
         ${status ? `<p class="note exp-note">${esc(status)}</p>` : ''}
       </div>
@@ -156,8 +157,8 @@ export function createExportPanel({ ui, bus }) {
   }
   go.addEventListener('click', async () => {
     const todo = exporters.filter((x) => optsOf(x).on && x.available().ok);
-    if (!todo.length) { say('Nothing selected that can be exported right now.', 'bad'); return; }
-    for (const x of todo) { const err = x.validate?.(optsOf(x)); if (err) { say(`${x.label}: ${err}`, 'bad'); return; } }
+    if (!todo.length) { say(t('Nothing selected that can be exported right now.'), 'bad'); return; }
+    for (const x of todo) { const err = x.validate?.(optsOf(x)); if (err) { say(`${t(x.label)}: ${err}`, 'bad'); return; } }
     running = new AbortController();
     go.disabled = true; cancel.hidden = false;
     const done = [];
@@ -165,15 +166,15 @@ export function createExportPanel({ ui, bus }) {
       for (const x of todo) {
         try {
           const r = await runOne(x, running.signal);
-          done.push(`${r.name}: ${r.file ? '' : `${NUM_FMT.format(r.n)} features, `}${r.mb < 0.1 ? '<0.1' : r.mb.toFixed(1)} MB`);
+          done.push(`${r.name}: ${r.file ? '' : `${t('{n} features', { n: NUM_FMT.format(r.n) })}, `}${r.mb < 0.1 ? '<0.1' : r.mb.toFixed(1)} MB`);
         } catch (e) {
-          if (e instanceof TooLarge) { say(`${x.label}: file too large (over ${CONFIG.EXPORT_MAX_MB} MB). Add a filter, pick fewer attributes or export in view only.`, 'bad'); return; }
+          if (e instanceof TooLarge) { say(t('{what}: file too large (over {mb} MB). Add a filter, pick fewer attributes or export in view only.', { what: t(x.label), mb: CONFIG.EXPORT_MAX_MB }), 'bad'); return; }
           throw e;
         }
       }
-      say(`Exported ${done.join(' · ')}.`, 'good');
+      say(t('Exported {files}.', { files: done.join(' · ') }), 'good');
     } catch (e) {
-      say(e.name === 'AbortError' || running.signal.aborted ? 'Export cancelled.' : `Export failed: ${e.message || e}`, 'bad');
+      say(e.name === 'AbortError' || running.signal.aborted ? t('Export cancelled.') : t('Export failed: {error}', { error: e.message || e }), 'bad');
     } finally {
       running = null; go.disabled = false; cancel.hidden = true;
       ui.progress('export', 0, 0);

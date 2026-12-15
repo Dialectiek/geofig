@@ -8,6 +8,7 @@
 //     check?(): Promise,                     // health check (rejects = offline); run at start and every minute
 //     mount?(body: HTMLElement),             // draw controls into the header body
 import { CONFIG } from './config.js';
+import { t, locale } from './i18n.js';
 
 export function createSources({ ui, bus }) {
   const list = [];
@@ -24,10 +25,10 @@ export function createSources({ ui, bus }) {
       box.classList.toggle('online', st === 'online');
       box.classList.toggle('offline', st === 'offline');
       box.classList.toggle('disabled', st === 'disabled');
-      box.querySelector('.src-state').textContent = st === 'checking' ? 'checking…' : st;
-      const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      box.querySelector('.src-headrow').title = st === 'offline' ? `Could not be reached at ${t}; re-checked every minute.`
-        : st === 'online' ? `Reachable (checked ${t}); re-checked every minute.` : '';
+      box.querySelector('.src-state').textContent = { checking: t('checking…'), online: t('online'), offline: t('offline'), disabled: t('disabled') }[st] || st;
+      const time = new Date().toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+      box.querySelector('.src-headrow').title = st === 'offline' ? t('Could not be reached at {time}; re-checked every minute.', { time })
+        : st === 'online' ? t('Reachable (checked {time}); re-checked every minute.', { time }) : '';
     }
     bus.emit('source:state', { key, state: st, prev });
   }
@@ -42,10 +43,10 @@ export function createSources({ ui, bus }) {
     ui.left.sources.insertAdjacentHTML('beforeend', `
       <div class="src collapsed" id="src-${src.key}">
         <div class="src-headrow">
-          <button class="src-head" type="button" aria-expanded="false" title="Show or hide the settings of this source">
-            <span class="src-dot"></span><span class="src-title">${src.title}</span><span class="src-sub">${src.sub || ''}</span><span class="src-state">checking…</span>
+          <button class="src-head" type="button" aria-expanded="false" title="${t('Show or hide the settings of this source')}">
+            <span class="src-dot"></span><span class="src-title">${src.title}</span><span class="src-sub">${src.sub || ''}</span><span class="src-state">${t('checking…')}</span>
           </button>
-          <label class="src-switch" title="Use this source (off = no requests, layer hidden)"><input type="checkbox" checked aria-label="Use ${src.title}"><span></span></label>
+          <label class="src-switch" title="${t('Use this source (off = no requests, layer hidden)')}"><input type="checkbox" checked aria-label="${t('Use {source}', { source: src.title })}"><span></span></label>
         </div>
         <div class="src-body"></div>
       </div>`);

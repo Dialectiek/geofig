@@ -8,6 +8,7 @@ import { featureMeta, bboxIntersects } from '../../core/geo.js';
 import { INDICATORS, indicatorByKey } from './indicators.js';
 import { CBS } from './config.js';
 import { createGemeenten, pointInGeometry } from './gemeenten.js';
+import { t } from '../../core/i18n.js';
 
 const NL_PAGES_MAX = 700;   // 465k PC6 / 1000 per page, with margin
 
@@ -25,7 +26,7 @@ export function createCbsExporter(c) {
       .catch((e) => { if (gmYear === y) { gmError = e.message || String(e); refresh(); } });
   }
   const gmOf = (o) => gmItems?.find((g) => g.code === o.gm) || null;
-  const slug = (t) => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const slug = (t) => String(t).toLowerCase().replace(/ı/g, 'i').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
   function fieldList(o) {
     const ind = INDICATORS.map((d) => d.key);
@@ -54,16 +55,16 @@ export function createCbsExporter(c) {
     order: 10,
     defaultOn: false,
     label: 'CBS areas (PC6 / PC4)',
-    available: () => (c.on() ? { ok: true } : { ok: false, reason: 'The CBS source is switched off.' }),
+    available: () => (c.on() ? { ok: true } : { ok: false, reason: t('The CBS source is switched off.') }),
     scopes: () => [
-      { key: 'view', label: `In view (${c.L().label} on screen, loaded areas)` },
+      { key: 'view', label: t('In view ({level} on screen, loaded areas)', { level: c.L().label }) },
       { key: 'gm-pc6', label: 'Municipality · PC6' },
       { key: 'gm-pc4', label: 'Municipality · PC4' },
       { key: 'nl-pc4', label: 'Whole NL · PC4 (~4,000 areas)' },
       { key: 'nl-pc6', label: 'Whole NL · PC6 (~465,000 areas)' },
     ],
     fieldSets: () => [
-      { key: 'indicators', label: `Computed indicators (${INDICATORS.length})` },
+      { key: 'indicators', label: t('Computed indicators ({n})', { n: INDICATORS.length }) },
       { key: 'filter', label: 'Only the map indicator + filter fields' },
       { key: 'all', label: 'Indicators + all raw CBS fields' },
     ],
@@ -76,11 +77,11 @@ export function createCbsExporter(c) {
     options(o) {
       if (!o.scope?.startsWith('gm-')) return [];
       loadGemeenten();
-      return [{ key: 'gm', label: `Municipality (${gmYear} boundaries)`, items: gmItems && gmItems.map((g) => ({ key: g.code, label: g.name })),
-        placeholder: gmError ? `Could not load municipalities (${gmError})` : gmItems ? 'Choose a municipality…' : 'Loading municipalities…' }];
+      return [{ key: 'gm', label: t('Municipality ({year} boundaries)', { year: gmYear }), items: gmItems && gmItems.map((g) => ({ key: g.code, label: g.name })),
+        placeholder: gmError ? t('Could not load municipalities ({error})', { error: gmError }) : gmItems ? t('Choose a municipality…') : t('Loading municipalities…') }];
     },
     validate(o) {
-      if (o.scope?.startsWith('gm-') && !gmOf(o)) return gmError ? `municipalities could not be loaded (${gmError}).` : 'choose a municipality first.';
+      if (o.scope?.startsWith('gm-') && !gmOf(o)) return gmError ? t('municipalities could not be loaded ({error}).', { error: gmError }) : t('choose a municipality first.');
       return null;
     },
     // Highlighted warning for exports that get very large (whole NL and/or shapes).
@@ -89,24 +90,25 @@ export function createCbsExporter(c) {
       if (!nl && !geo) return null;
       const f = filter.isOn('cbs');
       const parts = [];
-      if (o.scope === 'nl-pc6') parts.push(`Very large export: all ~465,000 PC6 areas are downloaded first, which takes several minutes${f ? '' : ', and without a filter the file will likely pass the size limit'}.`);
-      else if (o.scope === 'nl-pc4') parts.push('Large export: all ~4,000 PC4 areas of the Netherlands are downloaded.');
-      if (o.geometry === 'polygon') parts.push(o.scope === 'nl-pc6' ? 'With postcode polygons it will exceed the size limit unless the filter is very narrow.' : 'Postcode polygons make the file many times larger.');
-      else if (o.geometry === 'centroid' && nl) parts.push('Centroid points add a little to the file size.');
+      if (o.scope === 'nl-pc6') parts.push(f ? t('Very large export: all ~465,000 PC6 areas are downloaded first, which takes several minutes.')
+        : t('Very large export: all ~465,000 PC6 areas are downloaded first, which takes several minutes, and without a filter the file will likely pass the size limit.'));
+      else if (o.scope === 'nl-pc4') parts.push(t('Large export: all ~4,000 PC4 areas of the Netherlands are downloaded.'));
+      if (o.geometry === 'polygon') parts.push(o.scope === 'nl-pc6' ? t('With postcode polygons it will exceed the size limit unless the filter is very narrow.') : t('Postcode polygons make the file many times larger.'));
+      else if (o.geometry === 'centroid' && nl) parts.push(t('Centroid points add a little to the file size.'));
       if (!parts.length) return null;
-      parts.push(`Files above ${CONFIG.EXPORT_MAX_MB} MB are refused.`);
+      parts.push(t('Files above {mb} MB are refused.', { mb: CONFIG.EXPORT_MAX_MB }));
       return parts.join(' ');
     },
     status() {   // kept in view
       const f = filter.describe('cbs');
-      return f ? `Filter applies: ${f}` : 'No filter: all areas are exported.';
+      return f ? t('Filter applies: {filter}', { filter: f }) : t('No filter: all areas are exported.');
     },
     note(o) {   // behind the (i)
-      const parts = ['Computed indicators are empty when suppressed for privacy, not yet published or not available; raw CBS fields keep the CBS codes (−99997 privacy, −99995 filled in later).'];
+      const parts = [t('Computed indicators are empty when suppressed for privacy, not yet published or not available; raw CBS fields keep the CBS codes (−99997 privacy, −99995 filled in later).')];
       const f = filter.describe('cbs');
-      if (years.isPending(S.year)) parts.push(`${S.year} is not published yet: values will be empty.`);
-      if (o.scope !== 'view' && f && filter.fieldsUsed('cbs').length) parts.push('Percent ranges use the thresholds of the areas loaded now.');
-      if (o.scope?.startsWith('gm-')) parts.push('A postcode belongs to the municipality when its centre lies inside the (generalised) municipal boundary.');
+      if (years.isPending(S.year)) parts.push(t('{year} is not published yet: values will be empty.', { year: S.year }));
+      if (o.scope !== 'view' && f && filter.fieldsUsed('cbs').length) parts.push(t('Percent ranges use the thresholds of the areas loaded now.'));
+      if (o.scope?.startsWith('gm-')) parts.push(t('A postcode belongs to the municipality when its centre lies inside the (generalised) municipal boundary.'));
       return parts.join(' ');
     },
     columns(o) {
@@ -138,13 +140,13 @@ export function createCbsExporter(c) {
           if (!c.passes(lv, id)) continue;
           emit(row(f, o, fields, dy)); n++;
         }
-        progress(`${NUM_FMT.format(n)} areas`);
+        progress(t('{n} areas', { n: NUM_FMT.format(n) }));
         return;
       }
       // municipality / whole NL: stream the API, keep only matching rows
       const yp = years.params(dy);
       const gm = o.scope.startsWith('gm-') ? gmOf(o) : null;
-      if (!yp && lv.key === 'pc6' && !gm) throw new Error('the API ignores the year filter, so a nationwide PC6 export would download every year; export in view instead');
+      if (!yp && lv.key === 'pc6' && !gm) throw new Error(t('the API ignores the year filter, so a nationwide PC6 export would download every year; export in view instead'));
       const bbox = gm ? `&bbox=${gm.bbox.map((v) => v.toFixed(5)).join(',')}` : '';
       // Saved features that use other years (e.g. x[2020]): fetch those years for the same area first, keeping only
       // the values the formulas use (year -> id -> name -> { s, v }).
@@ -160,7 +162,7 @@ export function createCbsExporter(c) {
             const p = raw.properties || {}, id = p[lv.idField] != null ? String(p[lv.idField]) : null;
             if (id && Number(p.jaarcode) === y && !m.has(id)) m.set(id, c.snapshot({ id, level: lv.key, properties: p, geometry: raw.geometry }, names));
           }
-          progress(`saved features: ${y} figures, ${NUM_FMT.format(m.size)} ${lv.label}…`);
+          progress(t('saved features: {year} figures, {n} {level}…', { year: y, n: NUM_FMT.format(m.size), level: lv.label }));
           url = (fc.links || []).find((l) => l.rel === 'next')?.href || null;
         }
       }
@@ -186,8 +188,9 @@ export function createCbsExporter(c) {
           if (filtered && !filter.passes('cbs', f)) continue;
           emit(row(f, o, fields, dy)); n++;
         }
-        progress(gm ? `${gm.name}: ${NUM_FMT.format(seen)} ${lv.label} found, ${NUM_FMT.format(n)} match…`
-          : `downloaded ${NUM_FMT.format(seen)}${total ? ` of ${NUM_FMT.format(total)}` : ''} ${lv.label}, ${NUM_FMT.format(n)} match…`);
+        progress(gm ? t('{place}: {seen} {level} found, {n} match…', { place: gm.name, seen: NUM_FMT.format(seen), level: lv.label, n: NUM_FMT.format(n) })
+          : total ? t('downloaded {seen} of {total} {level}, {n} match…', { seen: NUM_FMT.format(seen), total: NUM_FMT.format(total), level: lv.label, n: NUM_FMT.format(n) })
+            : t('downloaded {seen} {level}, {n} match…', { seen: NUM_FMT.format(seen), level: lv.label, n: NUM_FMT.format(n) }));
         next = (fc.links || []).find((l) => l.rel === 'next')?.href || null;
       }
     },

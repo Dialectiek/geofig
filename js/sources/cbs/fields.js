@@ -1,6 +1,9 @@
+import './lang.js';
+import { t } from '../../core/i18n.js';
 // English descriptions of the raw CBS postcode fields (PC6 / PC4, as published via PDOK).
 // The field names are CBS's own (Dutch); these are plain translations, shown under the name in the indicator
 // picker, the autocomplete and the Selected tab. describeField(key) returns '' for a field it does not know.
+// The English texts are the keys for the interface languages (core/i18n.js; Dutch and Turkish in ./lang.js).
 //
 // Most fields follow two patterns, so they are described from parts:
 //   <facility>_aantal_binnen_<n>_km           number of <facilities> within <n> km (by road)
@@ -93,11 +96,11 @@ const FIELDS = {
 };
 
 export function describeField(key) {
-  if (FIELDS[key]) return FIELDS[key];
+  if (FIELDS[key]) return t(FIELDS[key]);
   const k = key.replace(/ziekenh_/, 'ziekenhuis_');   // CBS shortens some hospital fields
   let m = /^(.+)_aantal_binnen_(\d+)_km$/.exec(k);
-  if (m && FACILITY[m[1]]) return `Number of ${FACILITY[m[1]][1]} within ${m[2]} km`;
+  if (m && FACILITY[m[1]]) return t('Number of {facilities} within {n} km', { facilities: t(FACILITY[m[1]][1]), n: m[2] });
   m = /^dichtstbijzijnde_(.+?)_(?:afstand_in_km|afst_in_km)$/.exec(k);
-  if (m && FACILITY[m[1]]) return `Distance to the nearest ${FACILITY[m[1]][0]} (km)`;
+  if (m && FACILITY[m[1]]) return t('Distance to the nearest {facility} (km)', { facility: t(FACILITY[m[1]][0]) });
   return '';
 }

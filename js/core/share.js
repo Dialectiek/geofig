@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 // Shared views ("Share this view", under the exports in the Export tab): everything needed to see the same map in another browser,
 // as a link (#view=…) or as a .json file. Nothing is uploaded: the state is packed into the link (or file) itself.
 //
@@ -31,7 +32,7 @@ async function unpack(text) {
   const [kind, data] = [text.slice(0, 2), text.slice(2)];
   let bytes = unb64url(data);
   if (kind === 'z.') bytes = await streamBytes(bytes, new DecompressionStream('deflate-raw'));
-  else if (kind !== 'j.') throw new Error('unknown link format');
+  else if (kind !== 'j.') throw new Error(t('unknown link format'));
   return JSON.parse(new TextDecoder().decode(bytes));
 }
 
@@ -53,38 +54,41 @@ export function createShare({ view, sources, filter, exporter, ui }) {
     return state;
   }
   async function apply(state, { fly = false } = {}) {
-    if (!state || typeof state !== 'object' || typeof state.v !== 'number') throw new Error('this is not a Geofig view');
+    if (!state || typeof state !== 'object' || typeof state.v !== 'number') throw new Error(t('this is not a Geofig view'));
     const notes = [];
-    if (state.v > VERSION) notes.push('made with a newer version of Geofig: some settings may be skipped');
+    if (state.v > VERSION) notes.push(t('made with a newer version of Geofig: some settings may be skipped'));
     const off = new Set(Array.isArray(state.off) ? state.off : []);
     for (const s of sources.all()) sources.setEnabled(s.key, !off.has(s.key));
     if (typeof state.basemap === 'string') view.useBasemap(state.basemap);
     for (const [k, p] of parts) {
       if (!state.parts?.[k]) continue;
-      try { const n = await p.set(state.parts[k]); if (Array.isArray(n)) notes.push(...n); } catch (e) { console.warn(`[share] ${k}`, e); notes.push(`${k}: could not be restored`); }
+      try { const n = await p.set(state.parts[k]); if (Array.isArray(n)) notes.push(...n); } catch (e) { console.warn(`[share] ${k}`, e); notes.push(t('{part}: could not be restored', { part: k })); }
     }
     for (const k of filter.keys()) if (state.filters?.[k]) filter.setState(k, state.filters[k]);
     view.setCamera(state.camera, fly);
     return notes;
   }
   const report = (notes, what) => {
-    if (notes.length) ui.toast(`${what}. Note: ${notes.join('; ')}.`);
+    if (notes.length) ui.toast(t('{what}. Note: {notes}.', { what, notes: notes.join('; ') }));
     else ui.toast(`${what}.`);
   };
 
   // ---------------------------------------------------------------- link
   async function link() {
-    return `${location.origin}${location.pathname}${location.search}#${HASH}${await pack(collect())}`;
+    // the receiver sees the link in their own language, so the interface language is not part of it
+    const search = new URLSearchParams(location.search); search.delete('lang');
+    const qs = search.toString();
+    return `${location.origin}${location.pathname}${qs ? `?${qs}` : ''}#${HASH}${await pack(collect())}`;
   }
   async function restoreFromUrl({ fly = false } = {}) {
     const h = location.hash.slice(1);
     if (!h.startsWith(HASH)) return false;
     try {
       const notes = await apply(await unpack(h.slice(HASH.length)), { fly });
-      report(notes, 'Opened the shared view');
+      report(notes, t('Opened the shared view'));
     } catch (e) {
       console.warn('[share] link', e);
-      ui.toast(`This shared link could not be opened (${e.message}). It may have been cut off when it was copied.`);
+      ui.toast(t('This shared link could not be opened ({error}). It may have been cut off when it was copied.', { error: e.message }));
     }
     // the address bar goes back to the plain page, so later changes are not mistaken for the shared view
     history.replaceState(null, '', `${location.pathname}${location.search}`);
@@ -109,10 +113,10 @@ export function createShare({ view, sources, filter, exporter, ui }) {
     try {
       const doc = JSON.parse(await file.text());
       const state = doc?.geofig === 'view' ? doc.state : doc;   // also accept a bare state object
-      report(await apply(state, { fly: true }), `Opened ${file.name}`);
+      report(await apply(state, { fly: true }), t('Opened {file}', { file: file.name }));
     } catch (e) {
       console.warn('[share] file', e);
-      ui.toast(`${file.name} could not be opened: ${e.message}.`);
+      ui.toast(t('{file} could not be opened: {error}.', { file: file.name, error: e.message }));
     }
   }
 
@@ -121,14 +125,14 @@ export function createShare({ view, sources, filter, exporter, ui }) {
   root.className = 'share-block';
   root.id = 'share-block';
   root.innerHTML = `
-    <h2 class="lbl-row">Share this view${ui.info('Saves what you see now: map position, background map, data sources, year, indicator, spectrum and display, filter, saved features and building colours. Everything is packed into the link or file itself; nothing is uploaded.\n\nTo open a shared view, open its link, or open its view file here. Saved features in a shared view are added to your own Features list. Percentage ranges in a filter are worked out from the areas loaded on your screen, and CBS may update its figures, so the selection can differ slightly from what the sender saw.')}</h2>
+    <h2 class="lbl-row">${t('Share this view')}${ui.info(t('Saves what you see now: map position, background map, data sources, year, indicator, spectrum and display, filter, saved features and building colours. Everything is packed into the link or file itself; nothing is uploaded.') + '\n\n' + t('To open a shared view, open its link, or open its view file here. Saved features in a shared view are added to your own Features list. Percentage ranges in a filter are worked out from the areas loaded on your screen, and CBS may update its figures, so the selection can differ slightly from what the sender saw.'))}</h2>
     <div class="flt-actions">
-      <button id="sh-link" type="button" class="exp-go">Copy link</button>
-      <button id="sh-file" type="button" title="Save this view as a .json file">Download</button>
-      <button id="sh-open" type="button" title="Open a .json view file">Open file</button>
+      <button id="sh-link" type="button" class="exp-go">${t('Copy link')}</button>
+      <button id="sh-file" type="button" title="${t('Save this view as a .json file')}">${t('Download')}</button>
+      <button id="sh-open" type="button" title="${t('Open a .json view file')}">${t('Open file')}</button>
       <input id="sh-input" type="file" accept=".json,application/json" hidden>
     </div>
-    <input id="sh-out" type="text" readonly hidden aria-label="Link to this view" style="width:100%;box-sizing:border-box;margin-top:8px;font:inherit;font-size:12px;padding:5px 7px">
+    <input id="sh-out" type="text" readonly hidden aria-label="${t('Link to this view')}" style="width:100%;box-sizing:border-box;margin-top:8px;font:inherit;font-size:12px;padding:5px 7px">
     <p class="note" id="sh-msg" role="status"></p>`;
   exporter.addSection(root);
   const q = (sel) => root.querySelector(sel);
@@ -140,10 +144,10 @@ export function createShare({ view, sources, filter, exporter, ui }) {
     let copied = false;
     try { await navigator.clipboard.writeText(url); copied = true; } catch { /* not allowed (e.g. not https): select it instead */ }
     if (!copied) { out.focus(); out.select(); }
-    msg.textContent = (copied ? 'Link copied.' : 'Copy the link above (Ctrl+C / Cmd+C).')
-      + (url.length > LINK_WARN ? ' This link is long and may be cut off in e-mail or chat: the view file is safer.' : '');
+    msg.textContent = (copied ? t('Link copied.') : t('Copy the link above (Ctrl+C / Cmd+C).'))
+      + (url.length > LINK_WARN ? ` ${t('This link is long and may be cut off in e-mail or chat: the view file is safer.')}` : '');
   });
-  q('#sh-file').addEventListener('click', () => { download(); msg.textContent = 'View file downloaded.'; });
+  q('#sh-file').addEventListener('click', () => { download(); msg.textContent = t('View file downloaded.'); });
   q('#sh-open').addEventListener('click', () => q('#sh-input').click());
   q('#sh-input').addEventListener('change', (e) => { const f = e.target.files?.[0]; if (f) openFile(f); e.target.value = ''; });
 

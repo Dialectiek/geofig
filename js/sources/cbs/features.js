@@ -3,6 +3,7 @@
 // indicators (Indicator menu, Builder, Expression, Selected tab, export) shows them too.
 import { parse, evaluate } from './formula.js';
 import { I, INDICATORS, addIndicator, removeIndicator } from './indicators.js';
+import { t } from '../../core/i18n.js';
 
 const STORE = 'geofig.features.v1';
 const NAME = /^[a-z][a-z0-9_]{0,40}$/;
@@ -36,9 +37,9 @@ export function createFeatures({ valueOf }) {
     },
     // Add or replace (`editing` = the old name). rawFields: the CBS field names (null = not known yet). Returns an error or null.
     save(name, formula, rawFields, editing = null) {
-      if (!NAME.test(name)) return 'Name: lowercase letters, digits and _, starting with a letter.';
-      if ((BUILT_IN.has(name) || rawFields?.includes(name) || list.some((x) => x.name === name)) && name !== editing) return `“${name}” is already used.`;
-      try { parse(formula, rawFields ? new Set([...BUILT_IN, ...rawFields]) : null); } catch (e) { return `${e.message} (character ${(e.pos ?? 0) + 1})`; }
+      if (!NAME.test(name)) return t('Name: lowercase letters, digits and _, starting with a letter.');
+      if ((BUILT_IN.has(name) || rawFields?.includes(name) || list.some((x) => x.name === name)) && name !== editing) return t('“{name}” is already used.', { name });
+      try { parse(formula, rawFields ? new Set([...BUILT_IN, ...rawFields]) : null); } catch (e) { return `${e.message} (${t('character {n}', { n: (e.pos ?? 0) + 1 })})`; }
       if (editing) this.remove(editing);
       list.push({ name, formula });
       addIndicator(toIndicator({ name, formula }));

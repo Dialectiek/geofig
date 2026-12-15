@@ -6,10 +6,11 @@
 //   attachPicker(select, { describe(option) -> { k, d }, label? }) -> { refresh(), close() }
 //     describe: the raw name (k, monospace) and description (d) of an <option>
 import { esc } from './util.js';
+import { t } from './i18n.js';
 
 let openPicker = null;   // only one open at a time
 
-export function attachPicker(select, { describe, label = 'Choose' }) {
+export function attachPicker(select, { describe, label = t('Choose') }) {
   const wrap = document.createElement('div');
   wrap.className = 'pk';
   select.after(wrap);
@@ -17,7 +18,7 @@ export function attachPicker(select, { describe, label = 'Choose' }) {
   wrap.innerHTML = `
     <button type="button" class="pk-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="${esc(label)}"></button>
     <div class="pk-pop" hidden>
-      <input type="search" class="pk-find" placeholder="Search a field or description" aria-label="Search" autocomplete="off" spellcheck="false">
+      <input type="search" class="pk-find" placeholder="${t('Search a field or description')}" aria-label="${t('Search')}" autocomplete="off" spellcheck="false">
       <ul class="pk-list" role="listbox" aria-label="${esc(label)}"></ul>
     </div>`;
   const btn = wrap.querySelector('.pk-btn'), pop = wrap.querySelector('.pk-pop');
@@ -46,7 +47,7 @@ export function attachPicker(select, { describe, label = 'Choose' }) {
         html += `<li role="option" class="pk-it" data-i="${i}" aria-selected="${x.o.selected}">${nameHtml(x)}</li>`;
       }
     }
-    list.innerHTML = html || '<li class="pk-none" role="presentation">Nothing found</li>';
+    list.innerHTML = html || `<li class="pk-none" role="presentation">${t('Nothing found')}</li>`;
     active = Math.max(0, shown.findIndex((x) => x.o.selected));
     mark();
   }

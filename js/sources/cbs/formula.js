@@ -5,6 +5,7 @@
 // evaluate() returns { s, v } like the indicators: when an input is not 'ok' its status is passed on (combine()),
 // and dividing by 0 gives no value ('discontinued').
 import { combine } from './indicators.js';
+import { t as tx } from '../../core/i18n.js';
 
 const OPS = ['>=', '<=', '!=', '<>', '==', '>', '<', '=', '+', '-', '*', '/', '(', ')'];
 
@@ -23,7 +24,7 @@ function tokenize(src) {
       i += m[0].length; continue;
     }
     const op = OPS.find((o) => rest.startsWith(o));
-    if (!op) throw { message: `Unexpected “${src[i]}”`, pos: i };
+    if (!op) throw { message: tx('Unexpected “{got}”', { got: src[i] }), pos: i };
     toks.push({ t: 'op', v: op === '<>' ? '!=' : op === '==' ? '=' : op, pos: i });
     i += op.length;
   }
@@ -45,19 +46,19 @@ export function parse(src, known = null) {
   const unary = () => (isOp('-') ? (k++, { op: 'neg', a: unary() }) : primary());
   function primary() {
     const t = peek();
-    if (!t) fail('The formula ends too early');
+    if (!t) fail(tx('The formula ends too early'));
     if (t.t === 'num') { k++; return { num: t.v }; }
     if (t.t === 'name') {
-      if (known && !known.has(t.v)) fail(`Unknown field “${t.v}”`);
+      if (known && !known.has(t.v)) fail(tx('Unknown field “{name}”', { name: t.v }));
       k++; names.add(t.v); if (t.year) { years.add(t.year); refs.push({ name: t.v, year: t.year }); }
       return { name: t.v, year: t.year };
     }
-    if (isOp('(')) { k++; const e = or(); if (!isOp(')')) fail('Missing “)”'); k++; return e; }
-    return fail(`Unexpected “${t.v}”`);
+    if (isOp('(')) { k++; const e = or(); if (!isOp(')')) fail(tx('Missing “)”')); k++; return e; }
+    return fail(tx('Unexpected “{got}”', { got: t.v }));
   }
-  if (!toks.length) fail('Empty formula');
+  if (!toks.length) fail(tx('Empty formula'));
   const ast = or();
-  if (k < toks.length) fail(`Unexpected “${peek().v}”`);
+  if (k < toks.length) fail(tx('Unexpected “{got}”', { got: peek().v }));
   return { ast, names, years, refs };
 }
 

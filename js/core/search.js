@@ -1,5 +1,6 @@
 // Location search (PDOK Locatieserver), shown on the map under the badges.
 import { CONFIG } from './config.js';
+import { t } from './i18n.js';
 
 export function mountSearch({ ui, net, view }) {
   const form = ui.left.original.searchForm, input = ui.left.original.search;
@@ -15,10 +16,10 @@ export function mountSearch({ ui, net, view }) {
       const res = await net.fetchJSON(`${CONFIG.GEOCODER}?q=${encodeURIComponent(q)}&rows=1&fl=centroide_ll,type,weergavenaam`, null);
       const doc = res.response?.docs?.[0];
       const m = doc?.centroide_ll?.match(/POINT\(([-\d.]+) ([-\d.]+)\)/);
-      if (!m) { ui.status(`No location found for “${q}”.`, true); return; }
+      if (!m) { ui.status(t('No location found for “{q}”.', { q }), true); return; }
       const height = { postcode: 900, adres: 600, gemeente: 7000, woonplaats: 5000 }[doc.type] ?? 2500;
       view.flyToPoint(Number(m[1]), Number(m[2]), height);
-      ui.status(`Showing ${doc.weergavenaam}`);
-    } catch (err) { ui.status(`Search failed (${err.message}).`, true); }
+      ui.status(t('Showing {place}', { place: doc.weergavenaam }));
+    } catch (err) { ui.status(t('Search failed ({error}).', { error: err.message }), true); }
   });
 }

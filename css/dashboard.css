@@ -211,11 +211,16 @@ button.info-i[hidden]{display:none}
 .help-btn:hover,.help-btn:focus-visible{background:var(--fig-purple);color:#fff}
 .help-q{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:var(--fig-purple);color:#fff;font-size:12px;font-weight:700;line-height:1}
 .help-btn:hover .help-q,.help-btn:focus-visible .help-q{background:#fff;color:var(--fig-purple)}
-.tour-hint{position:absolute;top:52px;right:10px;z-index:30;display:flex;align-items:center;gap:2px;padding:4px 4px 4px 2px;border-radius:8px;background:#2c0b35;color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.25);font-size:12.5px;animation:tour-hint-in .3s ease-out}
+.tour-hint{position:absolute;top:78px;right:10px;z-index:30;display:flex;align-items:center;gap:2px;padding:4px 4px 4px 2px;border-radius:8px;background:#2c0b35;color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.25);font-size:12.5px;animation:tour-hint-in .3s ease-out}
 .tour-hint::before{content:"";position:absolute;top:-6px;right:28px;border:6px solid transparent;border-top:0;border-bottom-color:#2c0b35}
 .tour-hint-go{border:0;background:none;color:#fff;font:inherit;font-weight:600;cursor:pointer;padding:4px 6px;text-decoration:underline;text-underline-offset:2px}
 .tour-hint-x{border:0;background:none;color:#d9c7d4;font-size:12px;cursor:pointer;padding:4px 6px}
 .tour-hint-x:hover{color:#fff}
+/* interface language, under the Help button (core/i18n.js) */
+.lang-switch{position:absolute;top:50px;right:14px;display:flex;gap:2px}
+.lang-switch button{border:0;background:none;color:var(--fig-purple);font:inherit;font-size:11.5px;font-weight:600;padding:2px 6px;border-radius:999px;cursor:pointer;opacity:.75}
+.lang-switch button:hover,.lang-switch button:focus-visible{opacity:1;text-decoration:underline;text-underline-offset:2px}
+.lang-switch button[aria-pressed="true"]{background:var(--fig-purple);color:#fff;opacity:1;text-decoration:none}
 @keyframes tour-hint-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 /* value names: raw name with its description underneath (picker, Selected tab, legend) */
 .vn{display:flex;flex-direction:column;min-width:0}

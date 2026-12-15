@@ -1,5 +1,7 @@
 // CBS source settings: API endpoints, years and the two area levels (PC6 detailed, PC4 overview).
 import { CONFIG } from '../../core/config.js';
+import './lang.js';
+import { t } from '../../core/i18n.js';
 
 export const CBS = {
   YEARS: [2021, 2022, 2023, 2024, 2025],
@@ -40,9 +42,9 @@ export function levelForHeight(current, h) {
 }
 
 export const STATUS = {
-  secret: { label: 'Suppressed for privacy (−99997)', css: '#ffffff' },
-  pending: { label: 'Filled in later by CBS (−99995 / not yet published)', css: '#a3a3a3' },
-  discontinued: { label: 'Not published at this level (−99991 / other code)', css: null },
+  secret: { label: t('Suppressed for privacy (−99997)'), css: '#ffffff' },
+  pending: { label: t('Filled in later by CBS (−99995 / not yet published)'), css: '#a3a3a3' },
+  discontinued: { label: t('Not published at this level (−99991 / other code)'), css: null },
 };
 export const PENDING_BW = '#f0c75e';   // "filled in later" in the black & white spectrum (gray would read as a class)
-export const CODE_WORD = { secret: 'privacy', pending: 'later', discontinued: 'n/a' };
+export const CODE_WORD = { secret: t('privacy'), pending: t('later'), discontinued: t('n/a') };
