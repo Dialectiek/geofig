@@ -269,6 +269,7 @@ export function createBuildingLayer({ Cesium, bus, store, ui, sources, view, exp
   exporter?.addExporter({
     key: 'buildings',
     order: 50,
+    defaultOn: false,
     label: 'Buildings (BAG / 3DBAG)',
     available() {
       if (visible()) return { ok: true };
