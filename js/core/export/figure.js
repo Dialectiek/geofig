@@ -159,7 +159,7 @@ export function createFigureExporter({ view, sources, exporter }) {
   exporter.addExporter({
     key: 'figure',
     order: 5,
-    defaultOn: false,
+    defaultOn: true,
     label: 'Map figure (PNG)',
     available: () => ({ ok: true }),
     scopes: () => [{ key: 'view', label: 'The current map view.' }],

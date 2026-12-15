@@ -52,6 +52,7 @@ export function createCbsExporter(c) {
   return {
     key: 'cbs',
     order: 10,
+    defaultOn: false,
     label: 'CBS areas (PC6 / PC4)',
     available: () => (c.on() ? { ok: true } : { ok: false, reason: 'The CBS source is switched off.' }),
     scopes: () => [
