@@ -4,6 +4,7 @@ import { NUM_FMT, fmt, fmtShort, quantile, esc } from '../../core/util.js';
 import { scaleLegendHtml } from '../../core/palettes.js';
 import { statTilesHtml, histogramSvg } from '../../core/charts.js';
 import { codeStatus, INDICATORS, describeIndicator } from './indicators.js';
+import { describeField } from './fields.js';
 import { STATUS, CODE_WORD } from './config.js';
 
 export const describe = (r, ind) => (r.s === 'ok' ? (r.label || fmt(r.v, ind)) : STATUS[r.s].label);
@@ -75,6 +76,9 @@ export function detailHtml(c, f, inViewVals) {
     html += `<tr><td title="${esc(describeIndicator(d).d)}"><span class="vn"><span class="k">${esc(d.key)}</span>${sub ? `<span class="d">${esc(sub)}</span>` : ''}</span></td><td>${x.s === 'ok' ? (x.label || fmt(x.v, d)) : `<span class="code">${CODE_WORD[x.s]}</span>`}</td></tr>`;
   }
   html += '</table><details><summary>All raw fields</summary><table class="detail-table">';
-  for (const k of Object.keys(f.properties).sort()) html += `<tr><td>${esc(k)}</td><td>${rawCell(f.properties[k])}</td></tr>`;
+  for (const k of Object.keys(f.properties).sort()) {
+    const d = describeField(k);
+    html += `<tr><td><span class="vn"><span class="k">${esc(k)}</span>${d ? `<span class="d">${esc(d)}</span>` : ''}</span></td><td>${rawCell(f.properties[k])}</td></tr>`;
+  }
   return html + '</table></details>';
 }

@@ -16,6 +16,7 @@ import { CBS, STATUS, PENDING_BW, createLevels, levelForHeight } from './config.
 import { createYears } from './years.js';
 import { codeStatus, INDICATORS, I, RAW_GROUP, SKIP_RAW, indicatorByKey, raw, describeIndicator } from './indicators.js';
 import { attachPicker } from '../../core/picker.js';
+import { describeField } from './fields.js';
 import { createFeatures } from './features.js';
 import { createAreaPrimitives } from './areas.js';
 import { legendHtml, distributionHtml, detailHtml, describe } from './panels.js';
@@ -448,7 +449,7 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
     // The indicator menu shows each value's raw name with its description underneath, and can be searched.
     attachPicker(el.indicator, {
       label: 'Indicator',
-      describe: (o) => { const d = indicatorByKey.get(o.value); return d ? describeIndicator(d) : { k: o.value, d: 'raw CBS field' }; },
+      describe: (o) => { const d = indicatorByKey.get(o.value); return d ? describeIndicator(d) : { k: o.value, d: describeField(o.value) || 'raw CBS field' }; },
     });
     // "+ feature": a named formula that becomes an indicator (features.js); saving selects it.
     const fq = (id) => fb.querySelector(`#${id}`), help = fq('feat-msg').textContent;
@@ -476,7 +477,7 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
     attachAutocomplete(fq('feat-formula'), {
       items: () => [
         ...INDICATORS.filter((d) => features.isBuiltIn(d.key)).map((d) => ({ k: d.key, d: `${d.label} · computed` })),
-        ...(S.rawFields || []).filter((k) => !indicatorByKey.has(k)).map((k) => ({ k, d: 'raw CBS field' })),
+        ...(S.rawFields || []).filter((k) => !indicatorByKey.has(k)).map((k) => ({ k, d: describeField(k) || 'raw CBS field' })),
         { k: 'AND', d: 'both are true (1 / 0)' }, { k: 'OR', d: 'either is true (1 / 0)' }, { k: 'NOT', d: 'the opposite (1 / 0)' },
       ],
       years: () => CBS.YEARS.map((y) => ({ y, d: years.info[y]?.published === false ? 'that year (not published yet)' : 'that year' })),
@@ -592,7 +593,7 @@ export function createCbsSource({ Cesium, store, bus, ui, net, sources, view, fi
     value: (f, key) => evaluate(f, indicatorFor(key), f.level),
     completions: () => [
       ...INDICATORS.map((d) => ({ k: d.key, d: `${d.label} · computed` })),
-      ...(S.rawFields || []).filter((k) => !indicatorByKey.has(k)).map((k) => ({ k, d: 'raw CBS field' })),
+      ...(S.rawFields || []).filter((k) => !indicatorByKey.has(k)).map((k) => ({ k, d: describeField(k) || 'raw CBS field' })),
       { k: 'id', d: 'area postcode (text)' }, { k: 'postcode6', d: 'PC6 postcode (text)' }, { k: 'postcode', d: 'PC4 postcode' },
     ],
     knownNames: () => (S.rawFields ? new Set([...INDICATORS.map((d) => d.key), ...S.rawFields, 'id', 'postcode6', 'postcode']) : null),
